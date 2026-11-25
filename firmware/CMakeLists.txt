@@ -29,6 +29,7 @@ add_executable(cvspeak
     src/audio.cpp
     src/controls.cpp
     src/es8388.cpp
+    src/mcp4725.cpp
     src/oled.cpp
     ${DSP_SOURCES}
 )
@@ -56,6 +57,15 @@ endif()
 option(CVSPEAK_SSD1306 "SSD1306 (0.96in) OLED instead of the SH1106 (1.3in)" OFF)
 if(CVSPEAK_SSD1306)
     target_compile_definitions(cvspeak PRIVATE CVSPEAK_SSD1306=1)
+endif()
+
+option(CVSPEAK_MCP4725 "Breadboard audio out on an MCP4725 I2C DAC instead of the ES8388" OFF)
+option(CVSPEAK_MCP4725_SLOW "MCP4725 at its rated 400 kHz bus (12 kHz audio) instead of 1 MHz (24 kHz)" OFF)
+if(CVSPEAK_MCP4725)
+    target_compile_definitions(cvspeak PRIVATE CVSPEAK_MCP4725=1)
+    if(CVSPEAK_MCP4725_SLOW)
+        target_compile_definitions(cvspeak PRIVATE CVSPEAK_MCP4725_SLOW=1)
+    endif()
 endif()
 
 # Debug text over USB serial (printf); the UART pins are used for other things.

@@ -20,25 +20,24 @@ Then, from the repository root:
 
 ```sh
 make firmware             # build/firmware/cvspeak.uf2 (the dev board)
-make firmware-breadboard  # build/firmware-breadboard/cvspeak.uf2 (a bare Pico 2, see below)
+make firmware-breadboard  # build/firmware-breadboard/cvspeak.uf2 (a bare Pico 2 + MCP4725, see below)
 ```
+
+The breadboard build sends audio to an **MCP4725** I2C DAC by default (no ES8388 needed). `MCP4725_SLOW=1` runs its I2C at the rated 400 kHz (12 kHz audio) if 1 MHz doesn't work; `MCP4725=0` builds for an ES8388 instead.
 
 Add `SSD1306=1` to either for a 0.96" SSD1306 module (7-pin SPI, same wiring) instead of the 1.3" SH1106: `make firmware-breadboard SSD1306=1`.
 
-**Flash:** hold BOOTSEL, plug the Pico 2 into USB, and drag the `.uf2` onto the `RP2350` drive. Debug text comes over USB serial at any baud rate, for example `screen /dev/tty.usbmodem* 115200`. Once a second it prints whether the codec answered and core 1's load.
+**Flash:** hold BOOTSEL, plug the Pico 2 into USB, and drag the `.uf2` onto the `RP2350` drive. Debug text comes over USB serial at any baud rate, for example `screen /dev/tty.usbmodem* 115200`. Once a second it prints whether the codec (or the MCP4725) answered and core 1's load. The MCP4725 build adds the sample rate, late or dropped samples, and NACKed writes; all should read 0.
 
 ## Breadboard wiring (`make firmware-breadboard`)
 
-The breadboard build has no analog stages: the knobs sit at their defaults (Pitch C3, Speed 1×, Formant 0, Bend 0, Blend and Intonation full), and Carrier In is off. The pins match the dev board's pin map ([hardware/docs/Pin map.md](../hardware/docs/Pin%20map.md)), so the same wiring carries over.
+The breadboard build has no analog stages: the knobs sit at their defaults (Pitch C3, Speed 1×, Formant 0, Bend 0, Blend and Intonation full), and Carrier In is off. Audio goes out on an MCP4725 at 24 kHz, paced by the Pico's timer. The pins match the dev board's pin map ([hardware/docs/Pin map.md](../hardware/docs/Pin%20map.md)), so the same wiring carries over.
+
+**Schematic:** [hardware/breadboard/CVSpeak_Breadboard.pdf](../hardware/breadboard/CVSpeak_Breadboard.pdf) (KiCad: `hardware/breadboard/`, made by `hardware/scripts/build_breadboard.py`).
 
 | Pico 2 | Goes to |
 |---|---|
-| GP0 / GP1 | ES8388 SDA / SCL (the breakout usually has pull-ups; otherwise add 4k7 to 3V3). CE (AD0) low, so the address is 0x10. |
-| GP16 | ES8388 DSDIN (DAC data in) |
-| GP17 | ES8388 ASDOUT (ADC data out) |
-| GP18 | ES8388 SCLK / BCLK |
-| GP19 | ES8388 LRCK |
-| GP21 | ES8388 MCLK. **Check the breakout:** if it has its own crystal on MCLK, remove it or cut the trace. |
+| GP0 / GP1 | MCP4725 SDA / SCL. Add **2k2 pull-ups to 3V3** on both: the 1 MHz bus needs them (breakout pull-ups are often 10k, too weak). The firmware finds the address (0x60–0x67), so boards without an A0 pin work as they come. On the 6-pin board (GND VCC SDA SCL GND OUT), use the GND next to OUT for the filter and jack grounds. |
 | GP2 / GP3 | OLED SCK (D0) / MOSI (D1) |
 | GP4 / GP5 | OLED DC / RES. Tie OLED CS to GND. |
 | GP6 / GP7 | Encoder A / B; encoder common to GND |
@@ -49,12 +48,27 @@ The breadboard build has no analog stages: the knobs sit at their defaults (Pitc
 | GP9 | RESET, the same way |
 | GP10 | EOW out: 3.3 V, 8 ms (scope or LED) |
 | GP11 | SPEAKING LED, through about 1k to GND |
-| 3V3 (pin 36), GND | ES8388 breakout and OLED power |
+| 3V3 (pin 36), GND | MCP4725 VDD and OLED power. The DAC swings 0–3.3 V; mid-scale 1.65 V is silence. |
+
+GP16–19 and GP21 (I2S and MCLK) stay free: they're the ES8388's on the dev board.
+
+**MCP4725 output to an amp:**
+
+```
+MCP4725 OUT ── 1k ──┬── 1k ──┬── 10u (+ toward DAC) ──┬── to amp / mixer input
+                    10n      10n                      100k
+                    │        │                        │
+                   GND      GND                      GND
+```
+
+Two RC poles at about 16 kHz smooth the DAC's steps (it has no reconstruction filter); the 10u blocks the 1.65 V offset and the 100k gives it a DC path. The level is about 1 Vrms at full scale: line level, so an amp, mixer, audio interface or powered speaker. It can't drive headphones directly. At 12 kHz (`MCP4725_SLOW=1`) use 2k2 for both resistors (about 7 kHz).
+
+**What the breadboard tells us and what it doesn't:** the voice, the screens, the encoder, the buttons and the core 1 load are real. The load reads slightly low: the 22.6 kHz synth (the costly part) runs the same, but the per-sample output work runs at 24 kHz instead of 48 kHz. Leave some margin under the 70 % budget; the dev board gives the real number. The ES8388 setup, I2S and Carrier In wait for the dev board.
 
 ## Bring-up checklist
 
-1. **USB serial** prints `codec ok`. If it prints `NOT FOUND`, check the I2C wiring, CE and the pull-ups.
-2. **Clocks on the scope:**
+1. **USB serial** prints `codec ok` (`MCP4725 ok` on the breadboard). If it prints `NOT FOUND`, check the I2C wiring, the address (CE on the ES8388; the MCP4725's is found automatically and printed) and the pull-ups. On the MCP4725, NACKs or drops above 0 mean the bus is too fast: add the 2k2 pull-ups, or build with `MCP4725_SLOW=1`.
+2. **Clocks on the scope** (dev board only):
    - GP21 at 12 MHz;
    - BCLK at 2.4 MHz (MCLK/5);
    - LRCK at 48 kHz, with 25 BCLKs per half.
@@ -62,7 +76,7 @@ The breadboard build has no analog stages: the knobs sit at their defaults (Pitc
    If BCLK isn't MCLK/5, register 0x08 is wrong: see `src/es8388.cpp`.
 3. **OLED** shows the Word screen. If it's mirrored or upside down, flip `0xA1` / `0xC8` in `src/oled.cpp`. If it's shifted by two pixels, change `kColumnOffset`.
 4. **Encoder** scrolls one word per click. If it skips or doubles, change `kStepsPerDetent`. If it runs backwards, change `kEncoderDirection` (both in `src/controls.cpp`).
-5. **SPEAK** says the word at the codec output. TRIG on GP8 does the same.
+5. **SPEAK** says the word at the codec output (the MCP4725 filter on the breadboard). TRIG on GP8 does the same.
 6. **Load:** the printed core 1 load at the defaults. For the worst case (Formant +1.5 octaves), set `formant` to 1.0 in `controls::Readings` and add 2.5 V to `formantCv`; or wait for the dev board and turn the knob plus CV. The budget is under about 70 %.
 7. **Carrier In:** the dev board's detect circuit enables it. On the breadboard, set `carrierPatched = true` in `controls::Readings` to try it.
 
@@ -73,6 +87,7 @@ The breadboard build has no analog stages: the knobs sit at their defaults (Pitc
 | `src/main.cpp` | Core 0: setup, control loop, UI, display |
 | `src/audio.cpp` | Core 1: I2S, Voice, gates, EOW, LED, load meter |
 | `src/i2s.pio` | Full-duplex I2S slave (16-bit). It never stalls: re-syncs on LRCK |
+| `src/mcp4725.cpp` | Breadboard audio: one I2C fast write per sample, queued in the TX FIFO without waiting |
 | `src/es8388.cpp` | Codec register setup (USB mode, master, 48 kHz, LIN1 in, LOUT1/ROUT1 out) |
 | `src/oled.cpp` | OLED setup and page writes: SH1106, or SSD1306 with `SSD1306=1` |
 | `src/controls.cpp` | Muxes, ADC, encoder (IRQ), input scaling |

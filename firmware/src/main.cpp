@@ -12,6 +12,7 @@
 #include "cvspeak/framebuffer.h"
 #include "cvspeak/ui.h"
 #include "es8388.h"
+#include "mcp4725.h"
 #include "hardware/clocks.h"
 #include "hardware/i2c.h"
 #include "hardware/spi.h"
@@ -44,7 +45,7 @@ struct Debounce {
     }
 };
 
-void startCodecClock() {
+[[maybe_unused]] void startCodecClock() {
     // 12 MHz straight from the crystal: the ES8388's USB mode (48 kHz = MCLK/250).
     clock_gpio_init(pins::kCodecMclk, CLOCKS_CLK_GPOUT0_CTRL_AUXSRC_VALUE_XOSC_CLKSRC, 1.f);
 }
@@ -69,6 +70,17 @@ Controls mapControls(const controls::Readings& r, const cvspeak::Settings& s, in
 
 int main() {
     stdio_init_all();
+#ifdef CVSPEAK_MCP4725
+    // Breadboard audio: MCP4725 on I2C0 instead of the ES8388 (no MCLK needed).
+    i2c_init(i2c0, mcp4725::kBusHz);
+    gpio_set_function(pins::kI2cSda, GPIO_FUNC_I2C);
+    gpio_set_function(pins::kI2cScl, GPIO_FUNC_I2C);
+    sleep_ms(10);
+    const uint8_t dacAddress = mcp4725::init(i2c0);
+    const bool codecOk = dacAddress != 0;
+    char codecName[24];
+    std::snprintf(codecName, sizeof codecName, "MCP4725 at 0x%02x", dacAddress);
+#else
     startCodecClock();
 
     i2c_init(i2c0, 100 * 1000);
@@ -76,6 +88,8 @@ int main() {
     gpio_set_function(pins::kI2cScl, GPIO_FUNC_I2C);
     sleep_ms(10);
     const bool codecOk = es8388::init(i2c0);
+    const char* codecName = "codec";
+#endif
 
     spi_init(spi0, 8 * 1000 * 1000);
     gpio_set_function(pins::kOledSck, GPIO_FUNC_SPI);
@@ -127,8 +141,14 @@ int main() {
 
         if (ms % kReportEveryMs == 0) {
             const uint32_t load = g_shared.status.loadPermille;
-            std::printf("codec %s, core 1 load %lu.%lu%%\n", codecOk ? "ok" : "NOT FOUND",
+            std::printf("%s %s, core 1 load %lu.%lu%%", codecName, codecOk ? "ok" : "NOT FOUND",
                         static_cast<unsigned long>(load / 10), static_cast<unsigned long>(load % 10));
+#ifdef CVSPEAK_MCP4725
+            std::printf(" at %u Hz, drops %lu, NACKs %lu", static_cast<unsigned>(audio::kSampleRate),
+                        static_cast<unsigned long>(g_shared.status.dacDrops),
+                        static_cast<unsigned long>(g_shared.status.dacAborts));
+#endif
+            std::printf("\n");
         }
     }
 }

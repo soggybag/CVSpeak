@@ -1,0 +1,5 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "CVSpeak")(type "KiCad")(uri "${KIPRJMOD}/../CVSpeak.kicad_sym")(options "")(descr "CVSpeak project symbols"))
+  (lib (name "CVSpeak_Breadboard")(type "KiCad")(uri "${KIPRJMOD}/CVSpeak_Breadboard.kicad_sym")(options "")(descr "breadboard-only symbols"))
+)

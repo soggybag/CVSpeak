@@ -28,6 +28,8 @@ struct Status {
     volatile int spokenPos = -1;
     volatile int nextPos = 0;
     volatile uint32_t loadPermille = 0;  // core 1 busy time, last second
+    volatile uint32_t dacDrops = 0;      // MCP4725 build: late or dropped samples, last second
+    volatile uint32_t dacAborts = 0;     // MCP4725 build: NACKed writes, last second
 };
 
 struct Shared {
