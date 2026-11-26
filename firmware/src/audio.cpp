@@ -28,7 +28,8 @@ constexpr int kEowSamples = static_cast<int>(kSampleRate * 0.008f);  // 8 ms tri
 // Pacing in 1/65536 us steps, so 24 kHz (41.67 us) doesn't drift.
 constexpr uint64_t kPeriodQ = static_cast<uint64_t>(1e6 * 65536.0 / static_cast<double>(kSampleRate));
 uint64_t nextQ = 0;
-uint32_t drops = 0;
+uint32_t late = 0;   // samples that started after their due time (timing jitter only)
+uint32_t drops = 0;  // samples lost because the I2C TX FIFO was full
 
 // Waits for the next sample time. Returns false if we were already late.
 bool waitForSample() {
@@ -75,7 +76,7 @@ void core1Main() {
         for (int i = 0; i < kBlock; ++i) {
 #ifdef CVSPEAK_MCP4725
             // The timer clocks the loop; there's no audio input.
-            if (!waitForSample()) ++drops;
+            if (!waitForSample()) ++late;
             const uint32_t t0 = time_us_32();
             float carrier = 0.f;
 #else
@@ -119,9 +120,10 @@ void core1Main() {
             if (++samples == static_cast<uint32_t>(kSampleRate)) {
                 g_shared.status.loadPermille = busyUs / 1000u;  // of 1,000,000 us
 #ifdef CVSPEAK_MCP4725
+                g_shared.status.dacLate = late;
                 g_shared.status.dacDrops = drops;
                 g_shared.status.dacAborts = mcp4725::takeAborts(i2c0);
-                drops = 0;
+                late = drops = 0;
 #endif
                 busyUs = 0;
                 samples = 0;

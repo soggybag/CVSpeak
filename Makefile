@@ -112,13 +112,17 @@ OLED_FLAG = -DCVSPEAK_SSD1306=$(if $(SSD1306),ON,OFF)
 # MCP4725_SLOW=1 for a 400 kHz bus and 12 kHz audio).
 MCP4725 ?= 1
 DAC_FLAGS = -DCVSPEAK_MCP4725=$(if $(filter 1,$(MCP4725)),ON,OFF) -DCVSPEAK_MCP4725_SLOW=$(if $(MCP4725_SLOW),ON,OFF)
+# Both builds run from SRAM (copy_to_ram) by default, so flash cache misses can't stall the audio loop.
+# Bench 2026-11-26 (breadboard, speaking): core 1 load 25-29% from flash, 10-14% from RAM. RAM=0 runs from flash.
+RAM ?= 1
+RAM_FLAG = -DCVSPEAK_RAM=$(if $(filter 1,$(RAM)),ON,OFF)
 
 firmware:
-	cmake -S firmware -B build/firmware -DPICO_SDK_PATH=$(CURDIR)/sdk/pico-sdk $(OLED_FLAG)
+	cmake -S firmware -B build/firmware -DPICO_SDK_PATH=$(CURDIR)/sdk/pico-sdk $(OLED_FLAG) $(RAM_FLAG)
 	cmake --build build/firmware -j8
 
 firmware-breadboard:
-	cmake -S firmware -B build/firmware-breadboard -DPICO_SDK_PATH=$(CURDIR)/sdk/pico-sdk -DCVSPEAK_BREADBOARD=ON $(OLED_FLAG) $(DAC_FLAGS)
+	cmake -S firmware -B build/firmware-breadboard -DPICO_SDK_PATH=$(CURDIR)/sdk/pico-sdk -DCVSPEAK_BREADBOARD=ON $(OLED_FLAG) $(DAC_FLAGS) $(RAM_FLAG)
 	cmake --build build/firmware-breadboard -j8
 
 panel:

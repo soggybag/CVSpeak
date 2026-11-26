@@ -144,7 +144,8 @@ int main() {
             std::printf("%s %s, core 1 load %lu.%lu%%", codecName, codecOk ? "ok" : "NOT FOUND",
                         static_cast<unsigned long>(load / 10), static_cast<unsigned long>(load % 10));
 #ifdef CVSPEAK_MCP4725
-            std::printf(" at %u Hz, drops %lu, NACKs %lu", static_cast<unsigned>(audio::kSampleRate),
+            std::printf(" at %u Hz, late %lu, drops %lu, NACKs %lu", static_cast<unsigned>(audio::kSampleRate),
+                        static_cast<unsigned long>(g_shared.status.dacLate),
                         static_cast<unsigned long>(g_shared.status.dacDrops),
                         static_cast<unsigned long>(g_shared.status.dacAborts));
 #endif

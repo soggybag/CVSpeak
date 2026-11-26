@@ -27,7 +27,9 @@ The breadboard build sends audio to an **MCP4725** I2C DAC by default (no ES8388
 
 Add `SSD1306=1` to either for a 0.96" SSD1306 module (7-pin SPI, same wiring) instead of the 1.3" SH1106: `make firmware-breadboard SSD1306=1`.
 
-**Flash:** hold BOOTSEL, plug the Pico 2 into USB, and drag the `.uf2` onto the `RP2350` drive. Debug text comes over USB serial at any baud rate, for example `screen /dev/tty.usbmodem* 115200`. Once a second it prints whether the codec (or the MCP4725) answered and core 1's load. The MCP4725 build adds the sample rate, late or dropped samples, and NACKed writes; all should read 0.
+**Flash:** hold BOOTSEL, plug the Pico 2 into USB, and drag the `.uf2` onto the `RP2350` drive. Debug text comes over USB serial at any baud rate, for example `screen /dev/tty.usbmodem* 115200`. Once a second it prints whether the codec (or the MCP4725) answered and core 1's load. The MCP4725 build adds the sample rate, **late** samples (started after their due time: timing jitter only, nothing lost), **drops** (lost because the I2C queue was full) and NACKed writes. Drops and NACKs should read 0; a few late samples are harmless.
+
+**Both builds run from SRAM** (`copy_to_ram`), so flash-cache misses can't stall the audio loop. On the breadboard (2026-11-26, while speaking) this cut core 1's load from 25–29 % to 10–14 % and late samples from 40–90 a second to 0–6. The program is about 53 KB of the RP2350's 520 KB SRAM; the word bank is copied too, so a much bigger vocabulary may need to stay in flash later. `RAM=0` builds the flash version.
 
 ## Breadboard wiring (`make firmware-breadboard`)
 

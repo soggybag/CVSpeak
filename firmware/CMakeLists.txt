@@ -59,6 +59,11 @@ if(CVSPEAK_SSD1306)
     target_compile_definitions(cvspeak PRIVATE CVSPEAK_SSD1306=1)
 endif()
 
+option(CVSPEAK_RAM "Run the whole program from SRAM (no flash cache stalls)" ON)
+if(CVSPEAK_RAM)
+    pico_set_binary_type(cvspeak copy_to_ram)
+endif()
+
 option(CVSPEAK_MCP4725 "Breadboard audio out on an MCP4725 I2C DAC instead of the ES8388" OFF)
 option(CVSPEAK_MCP4725_SLOW "MCP4725 at its rated 400 kHz bus (12 kHz audio) instead of 1 MHz (24 kHz)" OFF)
 if(CVSPEAK_MCP4725)
