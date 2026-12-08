@@ -187,7 +187,9 @@ A static page on **GitHub Pages** (free hosting, no server, works offline once l
 
 ### Phase 10: Shipped vocabulary
 - **Drafted 2026-12-08** (word lists, no recordings): `banks/core`, `solfege`, `chant`, `numbers-station`, `speeches`. Each is laid out in 12-word octaves for SEL CV. `make banks SAY="..."` builds a test library (49 KB) with macOS `say`. Details and playing ideas: `banks/README.md`.
-- Ideas not drafted yet: vocal percussion (boom, tss, ka), vowels and syllables for choir pads, public-domain poetry (Poe, Shakespeare), a countdown and launch bank.
+- **Reworked 2026-12-08** after the first listen in VCV: longer phrases (8–25 words) and no one- or two-word filler. Added POETRY (Stein, Poe, Shakespeare, Blake, Carroll, Dickinson, Frost 1923, Coleridge, Lear, nursery rhymes). NUMBERS STATION became digits in English, German and Spanish, an octave apart, plus NATO and longer transmissions (including 867-5309). Order: CORE, SOLFEGE, POETRY, CHANT, SPEECHES, NUMBERS STATION.
+- `make listen` speaks every word and phrase into `build/listen/` for auditioning. A frame scan found the encoder clean on 499 of 539 drafted words; the garble heard so far comes from the `say` draft voice and the respelled Latin, German and Spanish words.
+- Ideas not drafted yet: vocal percussion (boom, tss, ka), vowels and syllables for choir pads, a countdown and launch bank.
 - Next: record the words (voice licence, see Open decisions), listen in VCV, and trim the lists to what plays well.
 
 ### Later ideas

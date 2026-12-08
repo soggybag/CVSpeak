@@ -1,5 +1,8 @@
-# NUMBERS STATION. Digits at 0 V (so a sequencer or TURING mode reads out
-# five-digit groups), call words at 10-11, the NATO alphabet from 1 V.
+# NUMBERS STATION: digits in three languages (the real stations used
+# English, German and Spanish), the NATO alphabet, and call words.
+# TURING mode on a digit phrase makes endless five-figure groups.
+
+# 0 V: English digits, plus OH and call words
 zero
 one
 two
@@ -10,10 +13,38 @@ six
 seven
 eight
 nine
+oh
 attention
-repeat
 
-# 1 V: NATO alphabet
+# 1 V: German digits
+null = nool
+eins = eyenz
+zwei = tsvy
+drei = dry
+vier = feer
+funf = foonf
+sechs = zex
+sieben = zee ben
+acht = ahkt
+neun = noyn
+achtung = ahk tung
+ende = en deh
+
+# 2 V: Spanish digits
+cero = seh roh
+uno = oo noh
+dos = dohs
+tres = trehs
+cuatro = kwah troh
+cinco = seen koh
+seis = says
+siete = see eh teh
+ocho = oh choh
+nueve = noo eh veh
+atencion = ah ten see own
+fin = feen
+
+# 3 V: NATO alphabet
 alfa = alpha
 bravo
 charlie
@@ -40,18 +71,3 @@ whiskey
 xray = ex ray
 yankee
 zulu
-
-# then: station words
-achtung = ahk tung
-ready
-group
-groups
-message
-begins
-end
-of
-out
-station
-calling
-copy
-break

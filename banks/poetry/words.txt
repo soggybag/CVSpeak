@@ -1,0 +1,10 @@
+# POETRY: no fixed layout; words come in order of first use in phrases.txt.
+# Pronunciations for --say where the voice stumbles:
+quoth = kwohth
+'twas = twuz
+brillig = brill ig
+slithy = sly thee
+toves = tohvz
+gimble = gim bull
+wabe = wayb
+tyger = tiger

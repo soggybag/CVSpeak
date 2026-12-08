@@ -31,6 +31,7 @@
 #   make banks [SAY="Reed (English (US))"]
 #                      build every bank in BANKS from banks/<name>/ and pack them into
 #                      build/cvspeak-banks.cvbank + .uf2 (the BANK menu's library)
+#   make listen        speak every word and phrase of build/cvspeak-banks.cvbank into build/listen/
 #   make mybank BANK=banks/mine [SAY="Reed (English (US))"]
 #                      build a bank from a folder of WAVs -> build/mine.cvbank + .uf2 (see banks/README.md)
 
@@ -79,7 +80,7 @@ ENCODER_SRC := dsp/src/lpc_format.cpp dsp/src/lpc_analysis.cpp dsp/src/lpc_encod
 RACK_USER_DIR_MAC ?= $(HOME)/Library/Application Support/Rack2
 RACK_PLUGINS := $(RACK_USER_DIR_MAC)/plugins-mac-arm64
 
-.PHONY: bank banks mybank desktop test render screens panel panel-preview schematic firmware firmware-breadboard words phrases vcv vcv-install vcv-link
+.PHONY: bank banks listen mybank desktop test render screens panel panel-preview schematic firmware firmware-breadboard words phrases vcv vcv-install vcv-link
 
 desktop: $(DESKTOP)/tests $(DESKTOP)/render $(DESKTOP)/lpc_encode $(DESKTOP)/ui_preview $(DESKTOP)/bank_tool
 
@@ -113,7 +114,7 @@ screens: $(DESKTOP)/ui_preview
 	./$(DESKTOP)/ui_preview
 
 # The default library, in BANK menu order.
-BANKS ?= core solfege chant numbers-station speeches
+BANKS ?= core solfege poetry chant speeches numbers-station
 banks: $(DESKTOP)/bank_tool
 	@mkdir -p build/banks
 	@for b in $(BANKS); do \
@@ -123,6 +124,10 @@ banks: $(DESKTOP)/bank_tool
 		grep -E 'CLIPPED|quiet|SILENT|long' "build/banks/$$b.log"; tail -2 "build/banks/$$b.log"; \
 	done
 	./$(DESKTOP)/bank_tool pack build/cvspeak-banks.cvbank $(foreach b,$(BANKS),build/banks/$(b).cvbank)
+
+listen: $(DESKTOP)/bank_tool
+	rm -rf build/listen
+	./$(DESKTOP)/bank_tool render build/cvspeak-banks.cvbank build/listen
 
 mybank: $(DESKTOP)/bank_tool
 	@if [ -z "$(BANK)" ]; then echo 'usage: make mybank BANK=banks/<folder> [SAY="voice"]'; exit 2; fi

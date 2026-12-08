@@ -14,15 +14,17 @@ recordings yet; see "Voices" below.
 |---|---|---|
 | `core/` CORE | Numbers, colors, robot words, synth words, directions | 0 V numbers 0–11, 1 V colors, 2 V robot, 3 V synth, 4 V numbers 12–point, 5 V yes/no/stop/go… |
 | `solfege/` SOLFEGE | Chromatic solfège and note names | 0 V do di re ri mi fa fi sol si la li ti, 1 V C C# D … B, 2 V flat syllables and names |
-| `chant/` CHANT | Latin Mass and Office texts | Kyrie, Gloria, Sanctus, Agnus Dei, Requiem, Dies irae, Ave Maria, Salve Regina |
-| `numbers-station/` NUMBERS STATION | Digits, NATO alphabet, station call words | 0 V digits 0–9 + ATTENTION, REPEAT; 1 V ALFA–ZULU |
-| `speeches/` SPEECHES | Public-domain oratory and Apollo radio | Gettysburg, FDR, JFK, Eisenhower, Apollo 8/11/13 |
+| `poetry/` POETRY | Public-domain verse: Stein, Poe, Shakespeare, Blake, Carroll, Dickinson, Frost, Coleridge, Lear, nursery rhymes | no layout: words in order of first use |
+| `chant/` CHANT | Latin Mass and Office texts | Kyrie, Gloria, Sanctus, Agnus Dei, Requiem, Dies irae, Pater noster, Ave Maria, Salve Regina, Te Deum |
+| `speeches/` SPEECHES | Public-domain oratory and Apollo radio | Gettysburg, Lincoln, Patrick Henry, Sojourner Truth, FDR, JFK, Eisenhower, Apollo 8/11/13 |
+| `numbers-station/` NUMBERS STATION | Digits in English, German and Spanish; NATO alphabet; call words | 0 V English digits + OH, ATTENTION; 1 V German; 2 V Spanish; 3 V ALFA–ZULU |
 
 Playing ideas:
 - **SOLFEGE:** patch one V/OCT into both V/OCT and SEL, set Intonation to 0, and
   turn the encoder to DO (or C). The module sings the name of the note it plays.
 - **CHANT:** Intonation 0, a slow melody into V/OCT, PHRASE mode clocked by EOW.
-- **NUMBERS STATION:** TURING mode on a phrase of digits, CHANGE low, LENGTH 5.
+- **NUMBERS STATION:** TURING mode on a phrase of digits, CHANGE low, LENGTH 5. Same digits in three languages, one octave apart on SEL CV.
+- **POETRY:** "a rose is a rose is a rose is a rose" in PHRASE mode clocked by EOW; TURING on a line reshuffles it.
 - **CORE:** a sequencer into SEL counts, names colors, or reads out synth words.
 
 Rights: the chant texts, the speeches and the radio lines are public domain:
@@ -45,6 +47,29 @@ make banks SAY="Reed (English (US))"
 - It packs them into `build/cvspeak-banks.cvbank` (for VCV) and `build/cvspeak-banks.uf2` (for the module).
 - `BANKS="core chant"` picks which banks go in, and in what order (the BANK menu order).
 - `SAY=...` fills every word that has no recording with macOS `say`. It's for drafts only: Apple's voices may not be used in a product you sell.
+
+## Listen to it
+
+```
+make listen
+```
+
+This speaks every word and phrase of `build/cvspeak-banks.cvbank` at the module's default settings into
+`build/listen/<bank>/`:
+- `all words.wav`: every word, in order;
+- `words/`: one file per word;
+- `phrases/`: one file per phrase.
+
+Use it to find words that need a better recording, a better pronunciation in `words.txt`, or removing.
+
+**Robotic is partly the point.** LPC rebuilds the voice from a 10-pole filter, 40 times a second, as the
+Speak & Spell did. Two other things make the drafts worse than they need be:
+- **The `say` voice.** It is a draft TTS voice rendered at 8 kHz. Real recordings sound much clearer through
+  the same encoder.
+- **The respellings.** Latin, German and Spanish words in `words.txt` are spelled out so an English TTS voice
+  can attempt them ("keer ee ay"), and the voice stresses them oddly. A person reading the real words fixes this.
+
+On the module, Chirp at 0 (menu) and Intonation at 100% give the most natural sound.
 
 ## Make your own bank
 

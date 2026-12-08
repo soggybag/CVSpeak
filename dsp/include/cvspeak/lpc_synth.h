@@ -57,7 +57,7 @@ public:
     void setChirp(float amount);
 
     // Circuit bending, 0..1: bitstream bit flips and frame stutters.
-    void setBend(float amount);
+    void setBend(float amount);  // 0..1; below 0.1 is clean (dead zone)
 
     // External excitation for the next tick, normalized to about unit power.
     // `blend` 0 = internal buzz, 1 = carrier only (voiced frames; unvoiced

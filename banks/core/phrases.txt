@@ -1,18 +1,15 @@
 # Words not in words.txt are added after it, in order of first use.
-one two three four
-ten nine eight seven six five four three two one zero
-red orange yellow green blue indigo violet
-black and white
-system error
-warning warning danger
-malfunction override initializing
-processing processing affirmative
-attack decay sustain release
-oscillator filter envelope
-gate trigger clock voltage
-modulate the voltage
-hello I am a computer
-I am a robot
-start stop
-left right left right
-up up down down left right left right
+zero one two three four five six seven eight nine ten eleven twelve
+ten nine eight seven six five four three two one zero liftoff
+one and two and three and four and one and two and three and four
+red orange yellow green blue indigo violet black white gray silver gold
+warning warning system malfunction initializing override processing error error danger danger
+attack decay sustain release oscillator filter envelope voltage gate trigger clock modulate
+hello I am a computer and I can count to ten one two three four five six seven eight nine ten
+the quick brown fox jumps over the lazy dog
+eight six seven five three oh nine
+up up down down left right left right start
+yes no yes no stop go stop go on off on off start stop
+affirmative negative affirmative negative processing processing error
+one hundred two hundred three hundred one thousand two thousand three thousand
+point one point two point three point four minus one minus two minus three

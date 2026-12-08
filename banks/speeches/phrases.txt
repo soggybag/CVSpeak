@@ -4,20 +4,24 @@
 # One sentence (or clause) per phrase keeps them playable.
 
 # Lincoln, Gettysburg Address, 1863
-Four score and seven years ago our fathers brought forth on this continent a new nation
+four score and seven years ago our fathers brought forth on this continent a new nation
 conceived in liberty and dedicated to the proposition that all men are created equal
+we can not dedicate we can not consecrate we can not hallow this ground
 that government of the people by the people for the people shall not perish from the earth
+# Lincoln, "House Divided", 1858
+a house divided against itself cannot stand
 # Lincoln, second inaugural, 1865
 with malice toward none with charity for all
 # Patrick Henry, 1775
-give me liberty or give me death
+I know not what course others may take but as for me give me liberty or give me death
+# Sojourner Truth, 1851
+and ain't I a woman
 # FDR, first inaugural, 1933
 the only thing we have to fear is fear itself
 # JFK, inaugural, 1961
 ask not what your country can do for you ask what you can do for your country
 # JFK, Rice University, 1962
-we choose to go to the Moon in this decade and do the other things
-not because they are easy but because they are hard
+we choose to go to the Moon in this decade and do the other things not because they are easy but because they are hard
 # Eisenhower, farewell address, 1961
 we must guard against the acquisition of unwarranted influence whether sought or unsought by the military industrial complex
 # Apollo 11, 1969

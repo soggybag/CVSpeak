@@ -1,0 +1,29 @@
+# POETRY: public domain in the US (published before 1929). Repetition and
+# rhythm are the point: try PHRASE mode clocked by EOW, or TURING on a line.
+
+# Gertrude Stein, "Sacred Emily", 1913
+a rose is a rose is a rose is a rose
+# Edgar Allan Poe, "The Raven", 1845
+once upon a midnight dreary while I pondered weak and weary
+quoth the Raven nevermore
+# Shakespeare
+to be or not to be that is the question
+double double toil and trouble fire burn and cauldron bubble
+tomorrow and tomorrow and tomorrow creeps in this petty pace from day to day
+we are such stuff as dreams are made on and our little life is rounded with a sleep
+# William Blake, "The Tyger", 1794
+Tyger Tyger burning bright in the forests of the night
+# Lewis Carroll, "Jabberwocky", 1871
+'twas brillig and the slithy toves did gyre and gimble in the wabe
+# Emily Dickinson
+because I could not stop for Death he kindly stopped for me
+hope is the thing with feathers that perches in the soul
+# Robert Frost, "Stopping by Woods on a Snowy Evening", 1923
+the woods are lovely dark and deep but I have promises to keep and miles to go before I sleep
+# Samuel Taylor Coleridge, "The Rime of the Ancient Mariner", 1798
+water water every where nor any drop to drink
+# Edward Lear, "The Owl and the Pussy-cat", 1871
+the owl and the pussy cat went to sea in a beautiful pea green boat
+# Traditional
+hickory dickory dock the mouse ran up the clock
+Peter Piper picked a peck of pickled peppers

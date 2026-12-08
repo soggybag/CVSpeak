@@ -128,7 +128,7 @@ struct CVSpeak : Module {
         configButton(SPEAK_PARAM, "Speak (manual trigger)");
         configParam(SPEED_PARAM, -2.f, 2.f, 0.f, "Speed", "x", 2.f);
         configParam(FORMANT_PARAM, -1.f, 1.f, 0.f, "Formant (vocal tract size)", "x", 2.f);
-        configParam(BEND_PARAM, 0.f, 1.f, 0.f, "Bend (circuit-bent glitches)", "%", 0.f, 100.f);
+        configParam(BEND_PARAM, 0.f, 1.f, 0.f, "Bend (circuit-bent glitches; clean below 10%)", "%", 0.f, 100.f);
         configParam(BLEND_PARAM, 0.f, 1.f, 1.f, "Blend (internal buzz to Carrier In)", "%", 0.f, 100.f);
         configParam(INTONATION_PARAM, 0.f, 1.f, 1.f, "Intonation (0 = monotone, 100% = natural)", "%", 0.f, 100.f);
         configButton(BACK_PARAM, "Back (main screen: next mode - Word, Phrase, Scan, Turing)");

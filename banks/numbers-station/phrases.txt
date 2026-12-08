@@ -1,19 +1,13 @@
-attention attention
-achtung achtung
-ready ready
-message begins
-group one
-four seven one one zero
-three three nine two eight
-five zero zero six one
-repeat
-repeat repeat
-end of message
-out
-station calling station
-alfa bravo charlie delta echo
-foxtrot golf hotel india juliett
-kilo lima mike november oscar
-papa quebec romeo sierra tango
-uniform victor whiskey xray yankee zulu
-copy break
+attention attention this is station alfa calling message begins
+ready ready message begins group one four seven one one zero group two three three nine two eight message ends
+eight six seven five three oh nine
+achtung achtung eins zwei drei vier funf sechs sieben acht neun null ende
+atencion atencion uno dos tres cuatro cinco seis siete ocho nueve cero fin
+null eins null eins null eins null eins
+alfa bravo charlie delta echo foxtrot golf hotel india juliett kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu
+charlie victor sierra papa echo alfa kilo
+mayday mayday mayday this is station zulu repeat repeat
+one two three four five six seven eight nine zero
+eins zwei drei vier funf sechs sieben acht neun null
+uno dos tres cuatro cinco seis siete ocho nueve cero
+end of message end of message out

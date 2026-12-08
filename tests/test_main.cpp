@@ -359,6 +359,12 @@ static void testBendChangesSoundSafely() {
     VoiceInputs in;
     in.word = findWord("COMPUTER");
     CHECK(render(in) == render(in));  // bend 0 is deterministic
+    {  // dead zone: up to 10% sounds exactly like 0
+        const auto clean = render(in);
+        in.bend = 0.099f;
+        CHECK(render(in) == clean);
+        in.bend = 0.f;
+    }
     in.bend = 1.f;
     CHECK(render(in) != render(VoiceInputs{}));
 

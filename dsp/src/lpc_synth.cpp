@@ -35,6 +35,7 @@ constexpr float kMaxHz = 2000.f;
 // first half of the knob stays subtle.
 constexpr float kMaxBitFlip = 0.03f;
 constexpr float kMaxStutter = 0.5f;
+constexpr float kBendDeadZone = 0.1f;  // bottom 10% of Bend is clean
 
 uint32_t probabilityToThreshold(float p) {
     if (p <= 0.f) return 0;
@@ -101,6 +102,9 @@ void LpcSynth::setPitch(float hz, float intonation) {
 }
 
 void LpcSynth::setBend(float amount) {
+    // Dead zone: the bottom kBendDeadZone of the knob does nothing, so a
+    // knob nudged off zero (or a little CV) can't garble words by accident.
+    amount = (amount - kBendDeadZone) / (1.f - kBendDeadZone);
     amount = amount < 0.f ? 0.f : (amount > 1.f ? 1.f : amount);
     const float a2 = amount * amount;
     bitFlipThreshold_ = probabilityToThreshold(kMaxBitFlip * a2);

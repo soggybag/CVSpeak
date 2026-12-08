@@ -1,9 +1,14 @@
-do re mi fa sol la ti do
-do ti la sol fa mi re do
-do di re ri mi fa fi sol si la li ti
-do ti te la le sol se fa mi me re ra
-do mi sol do
-c d e f g a b c
-c c# d d# e f f# g g# a a# b
-c e g c
-a b c d e f g
+# Traditional tunes only (public domain). Sung on pitch with the SEL = V/OCT
+# trick (see banks/README.md), or spoken as rhythm.
+do re mi fa sol la ti do ti la sol fa mi re do
+do di re ri mi fa fi sol si la li ti do
+do ti te la le sol se fa mi me re ra do
+do mi sol do sol mi do re fa la re la fa re
+do re mi do do re mi do mi fa sol mi fa sol
+do do sol sol la la sol fa fa mi mi re re do
+mi re do re mi mi mi re re re mi sol sol
+sol mi mi fa re re do re mi fa sol sol sol
+c d e f g a b c b a g f e d c
+c c# d d# e f f# g g# a a# b c
+c e g c g e c d f a d a f d
+sharp flat natural octave sharp flat natural octave

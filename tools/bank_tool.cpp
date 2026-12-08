@@ -8,6 +8,7 @@
 //   bank_tool build OUT.cvbank          write the built-in vocabulary as a bank image
 //   bank_tool info  FILE.cvbank         check a bank or library and list what's in it
 //   bank_tool uf2   IN.cvbank OUT.uf2   wrap a bank or library for drag-and-drop onto the Pico 2
+//   bank_tool render IN.cvbank OUTDIR   speak every word and phrase into WAVs, for listening
 //
 // A bank folder (see banks/README.md):
 //   hello.wav, robot.wav, ...   one recording per word, named after the word.
@@ -42,6 +43,7 @@
 #include "cvspeak/bank.h"
 #include "cvspeak/lpc_encoder.h"
 #include "cvspeak/lpc_format.h"
+#include "cvspeak/voice.h"
 #include "wav.h"
 
 namespace fs = std::filesystem;
@@ -361,13 +363,104 @@ int makeBank(const fs::path& dir, const fs::path& outPath, const char* sayVoice,
     return writeUf2Beside(outPath, img);
 }
 
+// ---- render: audition a bank -------------------------------------------------
+
+// Speaks words through the Voice at the module's defaults (Pitch C3,
+// Intonation 100%, Chirp 50%, Speed 1, no Formant or Bend).
+struct Speaker {
+    static constexpr int kRate = 48000, kBlock = 32;
+    Voice voice;
+    explicit Speaker(const Bank* b) {
+        voice.setSampleRate(kRate);
+        voice.setBank(b);
+    }
+    // One trigger, rendered until the word ends; returns false if nothing spoke.
+    bool speak(VoiceInputs in, std::vector<float>& out) {
+        in.trig = true;
+        VoiceOutputs outs;
+        float block[kBlock];
+        for (int guard = 0; guard < kRate * 20 / kBlock; ++guard) {
+            voice.process(in, block, kBlock, outs);
+            in.trig = in.reset = false;
+            out.insert(out.end(), block, block + kBlock);
+            if (outs.eow || !voice.speaking()) return true;
+        }
+        return false;
+    }
+    void gap(std::vector<float>& out, float seconds) { out.insert(out.end(), static_cast<size_t>(seconds * kRate), 0.f); }
+};
+
+std::string fileSafe(const std::string& s) {
+    std::string out;
+    for (char c : s) out += (std::isalnum(static_cast<unsigned char>(c)) || c == '#' || c == '-') ? c : '_';
+    return out;
+}
+
+int renderLibrary(const char* path, const fs::path& outDir) {
+    std::vector<uint8_t> data;
+    if (!readFile(path, data)) {
+        std::fprintf(stderr, "can't read %s\n", path);
+        return 1;
+    }
+    BankLibrary lib;
+    const BankStatus st = lib.addImage(data.data(), data.size());
+    if (st != BankStatus::Ok) {
+        std::fprintf(stderr, "%s: %s\n", path, bankStatusName(st));
+        return 1;
+    }
+    for (int k = 0; k < lib.count(); ++k) {
+        const Bank& b = lib[k];
+        char dirName[64];
+        std::snprintf(dirName, sizeof dirName, "%d %s", k + 1, *b.name() ? b.name() : "UNNAMED");
+        const fs::path dir = outDir / fileSafe(dirName);
+        fs::create_directories(dir / "words");
+        fs::create_directories(dir / "phrases");
+
+        // Every word on its own, and all of them in one file with gaps.
+        std::vector<float> all;
+        for (int i = 0; i < b.numWords(); ++i) {
+            Speaker sp(&b);
+            std::vector<float> one;
+            VoiceInputs in;
+            in.mode = Mode::Word;
+            in.word = i;
+            sp.speak(in, one);
+            char name[80];
+            std::snprintf(name, sizeof name, "%03d %s", i, b.wordName(i));
+            tools::writeWav16((dir / "words" / (fileSafe(name) + ".wav")).c_str(), one, Speaker::kRate);
+            all.insert(all.end(), one.begin(), one.end());
+            sp.gap(all, 0.35f);
+        }
+        tools::writeWav16((dir / "all words.wav").c_str(), all, Speaker::kRate);
+
+        // Every phrase, word after word as EOW -> TRIG would play it.
+        for (int p = 0; p < b.numPhrases(); ++p) {
+            Speaker sp(&b);
+            std::vector<float> audio;
+            VoiceInputs in;
+            in.mode = Mode::Phrase;
+            in.phrase = p;
+            for (int w = 0; w < b.phrase(p).length; ++w) {
+                sp.speak(in, audio);
+                sp.gap(audio, 0.06f);
+            }
+            char name[64];
+            std::snprintf(name, sizeof name, "%02d %.40s", p, b.phrase(p).text);  // number + opening words
+            tools::writeWav16((dir / "phrases" / (fileSafe(name) + ".wav")).c_str(), audio, Speaker::kRate);
+        }
+        std::printf("%s: %d words, %d phrases\n", dir.c_str(), b.numWords(), b.numPhrases());
+    }
+    return 0;
+}
+
 int usage() {
     std::fprintf(stderr,
                  "usage: bank_tool make DIR OUT.cvbank [--name NAME] [--say VOICE]\n"
                  "       bank_tool pack OUT.cvbank IN.cvbank...\n"
                  "       bank_tool build OUT.cvbank\n"
                  "       bank_tool info FILE.cvbank\n"
-                 "       bank_tool uf2 IN.cvbank OUT.uf2\n");
+                 "       bank_tool uf2 IN.cvbank OUT.uf2\n"
+                 "       bank_tool render IN.cvbank OUTDIR\n");
     return 2;
 }
 
@@ -453,6 +546,8 @@ int main(int argc, char** argv) {
                     100.0 * static_cast<double>(lib.size()) / bank::kFlashRegionSize, bank::kFlashRegionSize / 1024);
         return writeUf2Beside(argv[2], lib);
     }
+
+    if (cmd == "render" && argc == 4) return renderLibrary(argv[2], argv[3]);
 
     if (cmd == "build" && argc == 3) {
         const std::vector<uint8_t> img = writeBank(Bank::builtin(), Bank::builtin().name());
