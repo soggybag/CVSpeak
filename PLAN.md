@@ -165,11 +165,13 @@ Move the vocabulary out of the firmware image so words can change without a rebu
 - ✅ **Firmware**: at boot, reads a bank from flash at 1 MB (0x10100000, up to 3 MB) or uses the built-in words. Prints which over USB serial, and warns if the firmware image ever grows past 1 MB. A firmware UF2 and a bank UF2 never overwrite each other.
 - ✅ **VCV**: right-click → "Load word bank…" / "Use built-in words". The path is saved in the patch; if the file is missing, the built-in words play and the path is kept. Words and phrases are saved by name, so patches survive bank edits.
 - 3 new unit tests: round trip, damaged images rejected, and voice and UI on a loaded bank (including a switch mid-word). 40 in all.
+- ✅ **Banks from recordings** (2026-12-08): `make mybank BANK=banks/<folder>` builds a `.cvbank` and a `.uf2` from a folder of WAVs (one per word, any rate, PCM or float, mono or stereo), with optional `words.txt` (order, file names, pronunciations) and `phrases.txt`. `SAY="voice"` fills missing words with macOS `say` for trying ideas out. Flags clipped, quiet, silent and over-long takes. How-to: `banks/README.md`; example: `banks/example/`.
+  - The LPC encoder moved into the shared core (`dsp/src/lpc_encoder.cpp`, with a windowed-sinc resampler to 8 kHz), ready for the web tool's WASM build. Checked: it encodes the built-in vocabulary byte for byte as before.
+  - 1 more test (resampler level, pitch and anti-aliasing). 41 in all.
 - **To do**:
   - Bench the bank UF2 on a Pico 2 (firmware README, bring-up step 7). The UF2 family (ABSOLUTE) is unverified.
   - Show the bank on the display (a line in the menu, or at power-up).
   - Room: 3 MB holds about 20,000 words at the current rate.
-  - Optional: a text-to-bank path in `bank_tool` (WAVs + `phrases.txt` → `.cvbank`) so banks can be made before the web tool exists.
 
 ### Phase 9: Web vocabulary tool
 A static page on **GitHub Pages** (free hosting, no server, works offline once loaded).

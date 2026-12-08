@@ -1,0 +1,5 @@
+# One phrase per line. Punctuation is ignored; every word needs a WAV
+# (or use --say to fill the gaps with macOS `say`).
+one two three four
+four three two one zero
+hello robot

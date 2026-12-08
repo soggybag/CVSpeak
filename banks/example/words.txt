@@ -1,0 +1,10 @@
+# Word order for this bank (the SEL CV note order). Optional: without it, the
+# words come from phrases.txt and then any other WAVs, alphabetically.
+#   word                    uses word.wav (any capitalization)
+#   word = take 3.wav       uses a differently named file
+#   word = how to say it    pronunciation for --say (macOS `say`)
+zero
+one
+two
+three
+four

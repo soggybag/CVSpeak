@@ -1,19 +1,46 @@
 // Bank image tool (desktop). See dsp/include/cvspeak/bank.h for the format.
 //
+//   bank_tool make  DIR OUT.cvbank [--say VOICE]
+//                                       build a bank from a folder of WAVs (+ .uf2 beside it)
 //   bank_tool build OUT.cvbank          write the built-in vocabulary as a bank image
 //   bank_tool info  FILE.cvbank         check an image and list its words and phrases
 //   bank_tool uf2   IN.cvbank OUT.uf2   wrap an image for drag-and-drop onto the Pico 2
+//
+// A bank folder (see banks/README.md):
+//   hello.wav, robot.wav, ...   one recording per word, named after the word.
+//                               Any rate, PCM or float, mono or stereo.
+//   words.txt   (optional)      word order, one per line: `word`, or
+//                               `word = file.wav` for a differently named file,
+//                               or `word = how to say it` (for --say).
+//   phrases.txt (optional)      one phrase per line; punctuation is ignored.
+// Word order (= the SEL CV note order): words.txt, then new words from
+// phrases.txt in order of first use, then any other WAVs, alphabetically.
+// --say VOICE speaks any word that has no WAV with macOS `say` (check the
+// voice's licence before shipping it).
 //
 // To install a bank on the module: hold BOOTSEL, plug in USB, drag the .uf2
 // onto the RP2350 drive. Only the bank region (flash 1 MB and up) is written;
 // the firmware is untouched, and a firmware update leaves the bank alone.
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "cvspeak/bank.h"
+#include "cvspeak/lpc_encoder.h"
+#include "cvspeak/lpc_format.h"
+#include "wav.h"
+
+namespace fs = std::filesystem;
 
 using namespace cvspeak;
 
@@ -68,9 +95,255 @@ std::vector<uint8_t> makeUf2(const std::vector<uint8_t>& data, uint32_t address)
     return out;
 }
 
+// ---- make: folder of WAVs -> bank ------------------------------------------
+
+// Upper case, keeping letters, digits and apostrophes (as make_phrases.py).
+std::string normalize(const std::string& token) {
+    std::string out;
+    for (char c : token) {
+        const char u = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        if ((u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9') || u == '\'') out += u;
+    }
+    return out;
+}
+
+std::string trim(const std::string& s) {
+    const size_t a = s.find_first_not_of(" \t\r\n");
+    if (a == std::string::npos) return "";
+    return s.substr(a, s.find_last_not_of(" \t\r\n") - a + 1);
+}
+
+// Non-blank, non-comment lines with their line numbers.
+std::vector<std::pair<int, std::string>> entries(const fs::path& path) {
+    std::vector<std::pair<int, std::string>> out;
+    std::ifstream in(path);
+    std::string line;
+    for (int n = 1; std::getline(in, line); ++n) {
+        line = trim(line);
+        if (!line.empty() && line[0] != '#') out.emplace_back(n, line);
+    }
+    return out;
+}
+
+bool endsWithWav(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s.size() > 4 && s.compare(s.size() - 4, 4, ".wav") == 0;
+}
+
+struct VocabWord {
+    std::string name;    // normalized, as stored in the bank
+    std::string spoken;  // text for --say
+    fs::path wav;        // recording, if any
+};
+
+std::string shellQuote(const std::string& s) {
+    std::string out = "'";
+    for (char c : s) out += c == '\'' ? std::string("'\\''") : std::string(1, c);
+    return out + "'";
+}
+
+int makeBank(const fs::path& dir, const fs::path& outPath, const char* sayVoice) {
+    if (!fs::is_directory(dir)) {
+        std::fprintf(stderr, "%s: not a folder\n", dir.c_str());
+        return 1;
+    }
+    // WAVs in the folder, by normalized name.
+    std::map<std::string, fs::path> wavs;
+    for (const auto& e : fs::directory_iterator(dir)) {
+        if (!e.is_regular_file() || !endsWithWav(e.path().filename().string())) continue;
+        const std::string key = normalize(e.path().stem().string());
+        if (key.empty()) continue;
+        if (wavs.count(key)) {
+            std::fprintf(stderr, "%s and %s are the same word\n", wavs[key].filename().c_str(),
+                         e.path().filename().c_str());
+            return 1;
+        }
+        wavs[key] = e.path();
+    }
+
+    std::vector<VocabWord> vocab;
+    std::map<std::string, int> index;
+    auto add = [&](const std::string& name, const std::string& spoken, const fs::path& wav) {
+        if (index.count(name)) return;
+        index[name] = static_cast<int>(vocab.size());
+        vocab.push_back({name, spoken, wav});
+    };
+    const fs::path wordsTxt = dir / "words.txt", phrasesTxt = dir / "phrases.txt";
+    for (const auto& [n, text] : entries(wordsTxt)) {
+        const size_t eq = text.find('=');
+        const std::string left = trim(text.substr(0, eq));
+        const std::string right = eq == std::string::npos ? "" : trim(text.substr(eq + 1));
+        const std::string key = normalize(left);
+        if (key.empty() || left.find_first_of(" \t") != std::string::npos) {
+            std::fprintf(stderr, "words.txt:%d: one word per line (use `word = file.wav` or `word = spoken text`)\n", n);
+            return 1;
+        }
+        fs::path wav = wavs.count(key) ? wavs[key] : fs::path();
+        std::string spoken = left;
+        if (endsWithWav(right)) {
+            wav = dir / right;
+            if (!fs::exists(wav)) {
+                std::fprintf(stderr, "words.txt:%d: %s not found\n", n, right.c_str());
+                return 1;
+            }
+        } else if (!right.empty()) {
+            spoken = right;
+        }
+        add(key, spoken, wav);
+    }
+    std::vector<std::pair<std::string, std::vector<std::string>>> phraseList;
+    for (const auto& [n, text] : entries(phrasesTxt)) {
+        std::vector<std::string> tokens;
+        std::string tok, joined;
+        for (size_t i = 0; i <= text.size(); ++i) {
+            if (i == text.size() || std::isspace(static_cast<unsigned char>(text[i]))) {
+                const std::string t = normalize(tok);
+                tok.clear();
+                if (t.empty()) continue;
+                tokens.push_back(t);
+                joined += (joined.empty() ? "" : " ") + t;
+            } else {
+                tok += text[i];
+            }
+        }
+        if (tokens.empty()) continue;
+        if (tokens.size() > 65535) {
+            std::fprintf(stderr, "phrases.txt:%d: phrase too long\n", n);
+            return 1;
+        }
+        for (const std::string& t : tokens) {
+            std::string spoken = t;
+            for (char& c : spoken) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            add(t, spoken, wavs.count(t) ? wavs[t] : fs::path());
+        }
+        phraseList.emplace_back(joined, tokens);
+    }
+    // Other WAVs (map order = alphabetical), except files words.txt already gave a word.
+    std::set<fs::path> used;
+    for (const VocabWord& w : vocab) used.insert(w.wav);
+    for (const auto& [key, path] : wavs)
+        if (!used.count(path)) add(key, key, path);
+
+    if (vocab.empty()) {
+        std::fprintf(stderr, "%s: no WAVs and no words.txt\n", dir.c_str());
+        return 1;
+    }
+    if (vocab.size() > static_cast<size_t>(bank::kMaxWords)) {
+        std::fprintf(stderr, "%zu words: the most a bank holds is %d\n", vocab.size(), bank::kMaxWords);
+        return 1;
+    }
+    std::vector<std::string> missing, tooLong;
+    for (const VocabWord& w : vocab) {
+        if (w.name.size() > static_cast<size_t>(bank::kMaxNameLength)) tooLong.push_back(w.name);
+        if (w.wav.empty()) missing.push_back(w.name);
+    }
+    if (!tooLong.empty()) {
+        for (const std::string& n : tooLong) std::fprintf(stderr, "name too long (max %d): %s\n", bank::kMaxNameLength, n.c_str());
+        return 1;
+    }
+    fs::path sayDir;
+    if (!missing.empty() && !sayVoice) {
+        std::fprintf(stderr, "no recording for %zu word%s:", missing.size(), missing.size() == 1 ? "" : "s");
+        for (const std::string& m : missing) std::fprintf(stderr, " %s", m.c_str());
+        std::fprintf(stderr, "\nadd <word>.wav files to %s, or use --say VOICE (macOS)\n", dir.c_str());
+        return 1;
+    }
+    if (!missing.empty()) {
+        sayDir = fs::temp_directory_path() / "cvspeak-say";
+        fs::create_directories(sayDir);
+    }
+
+    // Encode.
+    std::vector<EncodedWord> encoded(vocab.size());
+    size_t lpcBytes = 0;
+    int warnings = 0;
+    for (size_t i = 0; i < vocab.size(); ++i) {
+        VocabWord& w = vocab[i];
+        if (w.wav.empty()) {
+            w.wav = sayDir / (w.name + ".wav");
+            const std::string cmd = "say -v " + shellQuote(sayVoice) + " -r 150 -o " + shellQuote(w.wav.string()) +
+                                    " --file-format=WAVE --data-format=LEI16@8000 " + shellQuote(w.spoken);
+            if (std::system(cmd.c_str()) != 0) {
+                std::fprintf(stderr, "%s: `say` failed (is \"%s\" an installed voice? `say -v ?` lists them)\n",
+                             w.name.c_str(), sayVoice);
+                return 1;
+            }
+        }
+        std::vector<float> samples;
+        int rate = 0;
+        const char* err = nullptr;
+        if (!tools::readWav(w.wav.c_str(), samples, rate, &err)) {
+            std::fprintf(stderr, "%s: %s\n", w.wav.c_str(), err ? err : "unreadable");
+            return 1;
+        }
+        float peak = 0.f;
+        for (float v : samples) peak = std::max(peak, std::fabs(v));
+        const float seconds = static_cast<float>(samples.size()) / static_cast<float>(rate);
+        encoded[i] = encodeWord(resampleTo8k(samples, rate));
+        const EncodedWord& e = encoded[i];
+        lpcBytes += e.bytes.size();
+
+        std::string note;
+        if (peak >= 0.999f) note += "  CLIPPED: record quieter";
+        if (peak < 0.02f) note += "  very quiet: check the level";
+        if (e.frames == 0) note += "  SILENT: nothing above the noise floor";
+        if (e.frames > 160) note += "  long (over 4 s): trim the silence?";
+        if (!note.empty()) ++warnings;
+        std::printf("%4zu  %-16s %5.2f s @ %5d Hz -> %3d frames %4zu bytes%s\n", i, w.name.c_str(),
+                    static_cast<double>(seconds), rate, e.frames, e.bytes.size(), note.c_str());
+        if (e.frames == 0) return 1;
+    }
+
+    std::vector<LpcWord> words(vocab.size());
+    for (size_t i = 0; i < vocab.size(); ++i) {
+        words[i].name = vocab[i].name.c_str();
+        words[i].data = encoded[i].bytes.data();
+        words[i].bytes = static_cast<uint16_t>(encoded[i].bytes.size());
+        words[i].frames = static_cast<uint16_t>(encoded[i].frames);
+        words[i].medianPeriod = encoded[i].medianPeriod;
+    }
+    std::vector<std::vector<uint16_t>> lists;
+    std::vector<Phrase> phrases;
+    lists.reserve(phraseList.size());
+    for (const auto& [text, tokens] : phraseList) {
+        std::vector<uint16_t> ids;
+        for (const std::string& t : tokens) ids.push_back(static_cast<uint16_t>(index[t]));
+        lists.push_back(std::move(ids));
+    }
+    for (size_t i = 0; i < phraseList.size(); ++i)
+        phrases.push_back({phraseList[i].first.c_str(), lists[i].data(), static_cast<uint16_t>(lists[i].size())});
+
+    const std::vector<uint8_t> img = writeBank(Bank::fromArrays(words.data(), static_cast<int>(words.size()),
+                                                                phrases.data(), static_cast<int>(phrases.size())));
+    if (img.empty()) {
+        std::fprintf(stderr, "couldn't build the bank (a word over 65535 bytes?)\n");
+        return 1;
+    }
+    if (!writeFile(outPath.c_str(), img)) {
+        std::fprintf(stderr, "can't write %s\n", outPath.c_str());
+        return 1;
+    }
+    std::printf("\n%s: %zu words, %zu phrases, %zu bytes (%zu of LPC data)%s\n", outPath.c_str(), words.size(),
+                phrases.size(), img.size(), lpcBytes,
+                warnings ? "; see the notes above" : "");
+    if (img.size() <= bank::kFlashRegionSize) {
+        fs::path uf2Path = outPath;
+        uf2Path.replace_extension(".uf2");
+        if (!writeFile(uf2Path.c_str(), makeUf2(img, bank::kXipAddress))) {
+            std::fprintf(stderr, "can't write %s\n", uf2Path.c_str());
+            return 1;
+        }
+        std::printf("%s: for the module (hold BOOTSEL, plug in, drag it onto RP2350)\n", uf2Path.c_str());
+    } else {
+        std::printf("too big for the module's %u KB bank region (VCV only)\n", bank::kFlashRegionSize / 1024);
+    }
+    return 0;
+}
+
 int usage() {
     std::fprintf(stderr,
-                 "usage: bank_tool build OUT.cvbank\n"
+                 "usage: bank_tool make DIR OUT.cvbank [--say VOICE]\n"
+                 "       bank_tool build OUT.cvbank\n"
                  "       bank_tool info FILE.cvbank\n"
                  "       bank_tool uf2 IN.cvbank OUT.uf2\n");
     return 2;
@@ -94,6 +367,9 @@ int openOrComplain(const char* path, std::vector<uint8_t>& data, Bank& bank) {
 int main(int argc, char** argv) {
     if (argc < 3) return usage();
     const std::string cmd = argv[1];
+
+    if (cmd == "make" && (argc == 4 || (argc == 6 && std::strcmp(argv[4], "--say") == 0)))
+        return makeBank(argv[2], argv[3], argc == 6 ? argv[5] : nullptr);
 
     if (cmd == "build" && argc == 3) {
         const std::vector<uint8_t> img = writeBank(Bank::builtin());

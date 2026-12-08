@@ -28,6 +28,8 @@
 #   make phrases       regenerate dsp/src/phrases_generated.cpp from tools/phrases.txt
 #   make bank          write the built-in vocabulary as build/builtin.cvbank + build/builtin-bank.uf2
 #                      (bank format: dsp/include/cvspeak/bank.h; build/desktop/bank_tool info FILE lists one)
+#   make mybank BANK=banks/mine [SAY="Reed (English (US))"]
+#                      build a bank from a folder of WAVs -> build/mine.cvbank + .uf2 (see banks/README.md)
 
 # ---- VCV Rack plugin ---------------------------------------------------------
 
@@ -69,12 +71,12 @@ DESKTOP := build/desktop
 DSP_SRC := $(wildcard dsp/src/*.cpp)
 DSP_HDR := $(wildcard dsp/include/cvspeak/*.h)
 # The encoder produces words_generated.cpp, so it must not link against it.
-ENCODER_SRC := dsp/src/lpc_format.cpp dsp/src/lpc_analysis.cpp
+ENCODER_SRC := dsp/src/lpc_format.cpp dsp/src/lpc_analysis.cpp dsp/src/lpc_encoder.cpp
 
 RACK_USER_DIR_MAC ?= $(HOME)/Library/Application Support/Rack2
 RACK_PLUGINS := $(RACK_USER_DIR_MAC)/plugins-mac-arm64
 
-.PHONY: bank desktop test render screens panel panel-preview schematic firmware firmware-breadboard words phrases vcv vcv-install vcv-link
+.PHONY: bank mybank desktop test render screens panel panel-preview schematic firmware firmware-breadboard words phrases vcv vcv-install vcv-link
 
 desktop: $(DESKTOP)/tests $(DESKTOP)/render $(DESKTOP)/lpc_encode $(DESKTOP)/ui_preview $(DESKTOP)/bank_tool
 
@@ -90,7 +92,7 @@ $(DESKTOP)/ui_preview: tools/ui_preview.cpp $(DSP_SRC) $(DSP_HDR)
 	@mkdir -p $(@D)
 	$(DESKTOP_CXX) $(DESKTOP_CXXFLAGS) -o $@ tools/ui_preview.cpp $(DSP_SRC)
 
-$(DESKTOP)/bank_tool: tools/bank_tool.cpp $(DSP_SRC) $(DSP_HDR)
+$(DESKTOP)/bank_tool: tools/bank_tool.cpp tools/wav.h $(DSP_SRC) $(DSP_HDR)
 	@mkdir -p $(@D)
 	$(DESKTOP_CXX) $(DESKTOP_CXXFLAGS) -o $@ tools/bank_tool.cpp $(DSP_SRC)
 
@@ -106,6 +108,10 @@ render: $(DESKTOP)/render
 
 screens: $(DESKTOP)/ui_preview
 	./$(DESKTOP)/ui_preview
+
+mybank: $(DESKTOP)/bank_tool
+	@if [ -z "$(BANK)" ]; then echo 'usage: make mybank BANK=banks/<folder> [SAY="voice"]'; exit 2; fi
+	./$(DESKTOP)/bank_tool make "$(BANK)" "build/$(notdir $(patsubst %/,%,$(BANK))).cvbank" $(if $(SAY),--say "$(SAY)")
 
 bank: $(DESKTOP)/bank_tool
 	./$(DESKTOP)/bank_tool build build/builtin.cvbank

@@ -8,6 +8,7 @@
 
 #include "cvspeak/bank.h"
 #include "cvspeak/lpc_analysis.h"
+#include "cvspeak/lpc_encoder.h"
 #include "cvspeak/lpc_format.h"
 #include "cvspeak/lpc_synth.h"
 #include "cvspeak/sequencer.h"
@@ -1001,6 +1002,33 @@ static void testVoiceAndUiUseLoadedBank() {
     CHECK(&v.bank() == &Bank::builtin());
 }
 
+// Recordings at any rate: a 1 kHz tone keeps its level and pitch, a 5 kHz
+// tone (above 8 kHz Nyquist) is filtered out instead of aliasing to 3 kHz.
+static void testResampleTo8k() {
+    for (int rate : {16000, 22050, 44100, 48000, 96000}) {
+        auto tone = [rate](float hz) {
+            std::vector<float> x(rate / 2);
+            for (size_t i = 0; i < x.size(); ++i) x[i] = std::sin(6.2831853f * hz * static_cast<float>(i) / rate);
+            return x;
+        };
+        auto rmsMiddle = [](const std::vector<float>& y) {
+            double s = 0;
+            const size_t a = y.size() / 4, b = 3 * y.size() / 4;
+            for (size_t i = a; i < b; ++i) s += static_cast<double>(y[i]) * static_cast<double>(y[i]);
+            return static_cast<float>(std::sqrt(s / static_cast<double>(b - a)));
+        };
+        const std::vector<float> pass = resampleTo8k(tone(1000.f), rate);
+        CHECK(std::abs(static_cast<int>(pass.size()) - 4000) <= 1);
+        CHECK(std::fabs(rmsMiddle(pass) - 0.7071f) < 0.02f);
+        int crossings = 0;  // 1 kHz over the middle 0.25 s = 250 upward crossings
+        for (size_t i = 1000; i < 3000; ++i) crossings += pass[i - 1] < 0.f && pass[i] >= 0.f;
+        CHECK(std::abs(crossings - 250) <= 1);
+        if (rate >= 16000) CHECK(rmsMiddle(resampleTo8k(tone(5000.f), rate)) < 0.01f);  // -37 dB or better
+    }
+    const std::vector<float> same = {0.1f, -0.2f, 0.3f};
+    CHECK(resampleTo8k(same, 8000) == same);
+}
+
 int main() {
     struct {
         const char* name;
@@ -1043,6 +1071,7 @@ int main() {
         {"UI navigation", testUiNavigation},
         {"SEL CV hysteresis", testSelectCvHysteresis},
         {"UI renders all states", testUiRendersAllStates},
+        {"resample to 8 kHz", testResampleTo8k},
         {"bank image round-trip", testBankRoundTrip},
         {"bank rejects bad images", testBankRejectsBadImages},
         {"voice and UI use a loaded bank", testVoiceAndUiUseLoadedBank},
