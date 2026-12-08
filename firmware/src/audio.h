@@ -5,7 +5,7 @@
 #include "mcp4725.h"
 #endif
 
-namespace cvspeak { class Bank; }
+namespace cvspeak { class BankLibrary; }
 
 namespace audio {
 
@@ -18,8 +18,8 @@ constexpr float kSampleRate = 48000.f;  // 12 MHz MCLK / 250
 
 // Starts the I2S state machine (or, with CVSPEAK_MCP4725, the timer-paced
 // DAC writes) and launches core 1. The codec (or the DAC) must be set up
-// first: the ES8388 is the I2S clock master. `bank` is what the voice speaks;
-// it must stay valid for good (the flash bank, or the built-in one).
-void start(const cvspeak::Bank* bank);
+// first: the ES8388 is the I2S clock master. `library` holds the banks the
+// BANK menu chooses from (Controls::bank); it must stay valid for good.
+void start(const cvspeak::BankLibrary* library);
 
 }  // namespace audio

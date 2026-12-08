@@ -1,0 +1,18 @@
+# Words not in words.txt are added after it, in order of first use.
+one two three four
+ten nine eight seven six five four three two one zero
+red orange yellow green blue indigo violet
+black and white
+system error
+warning warning danger
+malfunction override initializing
+processing processing affirmative
+attack decay sustain release
+oscillator filter envelope
+gate trigger clock voltage
+modulate the voltage
+hello I am a computer
+I am a robot
+start stop
+left right left right
+up up down down left right left right

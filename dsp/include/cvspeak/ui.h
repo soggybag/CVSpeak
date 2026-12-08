@@ -18,6 +18,7 @@
 namespace cvspeak {
 
 struct Settings {
+    int bank = 0;             // index into the bank library (menu: BANK)
     Mode mode = Mode::Word;
     int word = 0;             // selection in Word mode (index into the bank's words)
     int phrase = 0;           // selection in Phrase mode (index into the bank's phrases)
@@ -57,7 +58,7 @@ struct UiStatus {
 class Ui {
 public:
     enum class Screen : uint8_t { Main, Menu };
-    enum Item : uint8_t { kItemMode, kItemChirp, kItemChange, kItemLength, kNumItems };
+    enum Item : uint8_t { kItemBank, kItemMode, kItemChirp, kItemChange, kItemLength, kNumItems };
 
     void turn(int detents);
     void push();
@@ -69,10 +70,13 @@ public:
     // different vocabulary).
     void clampSettings();
 
-    // The bank the screens show (the built-in bank by default). Clamps the
-    // selections into the new bank.
-    void setBank(const Bank* bank);
-    const Bank& bank() const { return *bank_; }
+    // The banks the BANK menu item chooses between (default: the built-in
+    // bank alone). Must stay valid while in use. Clamps the selections.
+    void setLibrary(const BankLibrary* library);
+    const BankLibrary& library() const { return *library_; }
+    // The selected bank. The wrapper gives the same one to the Voice
+    // (compare &ui.bank() with &voice.bank() after each event).
+    const Bank& bank() const { return (*library_)[settings_.bank]; }
 
     Screen screen() const { return screen_; }
     int cursor() const { return cursor_; }
@@ -91,7 +95,9 @@ private:
     Screen screen_ = Screen::Main;
     int cursor_ = 0;
     bool editing_ = false;
-    const Bank* bank_ = &Bank::builtin();
+    const BankLibrary* library_ = &builtinLibrary();
+
+    static const BankLibrary& builtinLibrary();
 };
 
 }  // namespace cvspeak

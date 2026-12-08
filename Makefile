@@ -28,6 +28,9 @@
 #   make phrases       regenerate dsp/src/phrases_generated.cpp from tools/phrases.txt
 #   make bank          write the built-in vocabulary as build/builtin.cvbank + build/builtin-bank.uf2
 #                      (bank format: dsp/include/cvspeak/bank.h; build/desktop/bank_tool info FILE lists one)
+#   make banks [SAY="Reed (English (US))"]
+#                      build every bank in BANKS from banks/<name>/ and pack them into
+#                      build/cvspeak-banks.cvbank + .uf2 (the BANK menu's library)
 #   make mybank BANK=banks/mine [SAY="Reed (English (US))"]
 #                      build a bank from a folder of WAVs -> build/mine.cvbank + .uf2 (see banks/README.md)
 
@@ -76,7 +79,7 @@ ENCODER_SRC := dsp/src/lpc_format.cpp dsp/src/lpc_analysis.cpp dsp/src/lpc_encod
 RACK_USER_DIR_MAC ?= $(HOME)/Library/Application Support/Rack2
 RACK_PLUGINS := $(RACK_USER_DIR_MAC)/plugins-mac-arm64
 
-.PHONY: bank mybank desktop test render screens panel panel-preview schematic firmware firmware-breadboard words phrases vcv vcv-install vcv-link
+.PHONY: bank banks mybank desktop test render screens panel panel-preview schematic firmware firmware-breadboard words phrases vcv vcv-install vcv-link
 
 desktop: $(DESKTOP)/tests $(DESKTOP)/render $(DESKTOP)/lpc_encode $(DESKTOP)/ui_preview $(DESKTOP)/bank_tool
 
@@ -108,6 +111,18 @@ render: $(DESKTOP)/render
 
 screens: $(DESKTOP)/ui_preview
 	./$(DESKTOP)/ui_preview
+
+# The default library, in BANK menu order.
+BANKS ?= core solfege chant numbers-station speeches
+banks: $(DESKTOP)/bank_tool
+	@mkdir -p build/banks
+	@for b in $(BANKS); do \
+		echo "== $$b"; \
+		./$(DESKTOP)/bank_tool make "banks/$$b" "build/banks/$$b.cvbank" $(if $(SAY),--say "$(SAY)") \
+			> "build/banks/$$b.log" 2>&1 || { cat "build/banks/$$b.log"; exit 1; }; \
+		grep -E 'CLIPPED|quiet|SILENT|long' "build/banks/$$b.log"; tail -2 "build/banks/$$b.log"; \
+	done
+	./$(DESKTOP)/bank_tool pack build/cvspeak-banks.cvbank $(foreach b,$(BANKS),build/banks/$(b).cvbank)
 
 mybank: $(DESKTOP)/bank_tool
 	@if [ -z "$(BANK)" ]; then echo 'usage: make mybank BANK=banks/<folder> [SAY="voice"]'; exit 2; fi

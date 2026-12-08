@@ -61,6 +61,7 @@ Controls mapControls(const controls::Readings& r, const cvspeak::Settings& s, co
     c.blend = r.blend;
     c.intonation = r.intonation;
     c.chirp = s.chirp;
+    c.bank = s.bank;
     c.mode = s.mode;
     c.selected = sel.selected;
     c.position = sel.position;
@@ -114,23 +115,24 @@ int main() {
     }
 #endif
 
-    // Word bank: a bank image in flash (written by a bank UF2) if there is a
-    // good one, else the built-in vocabulary. Read in place through XIP.
-    static cvspeak::Bank flashBank;
-    const cvspeak::Bank* bank = &cvspeak::Bank::builtin();
+    // Word banks: the library (or single bank) in flash, written by a bank
+    // UF2, then the built-in vocabulary last. Read in place through XIP.
+    static cvspeak::BankLibrary library;
     const uint32_t flashEnd = PICO_FLASH_SIZE_BYTES;
     const uint32_t region = flashEnd > cvspeak::bank::kFlashOffset ? flashEnd - cvspeak::bank::kFlashOffset : 0;
-    const cvspeak::BankStatus bankStatus = cvspeak::Bank::open(
-        reinterpret_cast<const uint8_t*>(cvspeak::bank::kXipAddress), region, flashBank);
-    if (bankStatus == cvspeak::BankStatus::Ok) bank = &flashBank;
+    int banksSkipped = 0;
+    const cvspeak::BankStatus bankStatus = library.addImage(
+        reinterpret_cast<const uint8_t*>(cvspeak::bank::kXipAddress), region, &banksSkipped);
+    const int flashBanks = library.count();
+    library.add(cvspeak::Bank::builtin());
     // The firmware image must end below the bank region (a bank UF2 would overwrite it).
     const bool firmwareFits = reinterpret_cast<uintptr_t>(&__flash_binary_end) <= cvspeak::bank::kXipAddress;
 
     controls::init();
-    audio::start(bank);
+    audio::start(&library);
 
     cvspeak::Ui ui;
-    ui.setBank(bank);
+    ui.setLibrary(&library);
     cvspeak::Framebuffer fb;
     cvspeak::SelectCv selectCv;
     controls::Readings readings;
@@ -151,7 +153,7 @@ int main() {
 
         const cvspeak::Settings& s = ui.settings();
         const int cvOffset = selectCv.process(readings.selectCv);
-        const cvspeak::Selection sel = cvspeak::resolveSelection(*bank, s, cvOffset, readings.selectCv);
+        const cvspeak::Selection sel = cvspeak::resolveSelection(ui.bank(), s, cvOffset, readings.selectCv);
         g_shared.publish(mapControls(readings, s, sel));
 
         if (ms % kDisplayEveryMs == 0) {
@@ -181,9 +183,11 @@ int main() {
                         static_cast<unsigned long>(g_shared.status.dacDrops),
                         static_cast<unsigned long>(g_shared.status.dacAborts));
 #endif
-            std::printf(", bank: %s (%d words, %d phrases%s%s)", bank->isImage() ? "flash" : "built-in",
-                        bank->numWords(), bank->numPhrases(), bank->isImage() ? "" : ", flash ",
-                        bank->isImage() ? "" : cvspeak::bankStatusName(bankStatus));
+            const cvspeak::Bank& b = ui.bank();
+            std::printf(", bank %d/%d %s (%d words, %d phrases); flash: %d bank%s", s.bank + 1, library.count(),
+                        b.name(), b.numWords(), b.numPhrases(), flashBanks, flashBanks == 1 ? "" : "s");
+            if (flashBanks == 0) std::printf(" (%s)", cvspeak::bankStatusName(bankStatus));
+            if (banksSkipped) std::printf(", %d DAMAGED skipped", banksSkipped);
             if (!firmwareFits) std::printf(", FIRMWARE OVERLAPS THE BANK REGION");
             std::printf("\n");
         }

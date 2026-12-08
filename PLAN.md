@@ -168,10 +168,11 @@ Move the vocabulary out of the firmware image so words can change without a rebu
 - ✅ **Banks from recordings** (2026-12-08): `make mybank BANK=banks/<folder>` builds a `.cvbank` and a `.uf2` from a folder of WAVs (one per word, any rate, PCM or float, mono or stereo), with optional `words.txt` (order, file names, pronunciations) and `phrases.txt`. `SAY="voice"` fills missing words with macOS `say` for trying ideas out. Flags clipped, quiet, silent and over-long takes. How-to: `banks/README.md`; example: `banks/example/`.
   - The LPC encoder moved into the shared core (`dsp/src/lpc_encoder.cpp`, with a windowed-sinc resampler to 8 kHz), ready for the web tool's WASM build. Checked: it encodes the built-in vocabulary byte for byte as before.
   - 1 more test (resampler level, pitch and anti-aliasing). 41 in all.
+- ✅ **Several banks** (2026-12-08): a bank library (`CVSL` header and a table of up to 16 banks) in flash or in a VCV file. A plain bank still works as a library of one. Banks carry a name (up to 15 characters). **BANK** is the first menu item; the built-in bank is always last. A damaged bank is skipped and the rest still load. Stale flash after a shorter library is ignored. `bank_tool pack` builds a library; `make banks` builds and packs the default set. CRC is now table-driven for the 3 MB power-up check. VCV saves the bank by name. Fixed on the way: the phrase screen read past its 128-word layout on longer phrases (now a window around the current word).
+  - 2 more tests (library + BANK menu, 300-word phrase display), 43 in all, also clean under ASan/UBSan.
+- Limits, user-facing: `banks/README.md` "Limits". The one that matters in practice is SEL CV reach, about 120 words.
 - **To do**:
   - Bench the bank UF2 on a Pico 2 (firmware README, bring-up step 7). The UF2 family (ABSOLUTE) is unverified.
-  - Show the bank on the display (a line in the menu, or at power-up).
-  - Room: 3 MB holds about 20,000 words at the current rate.
 
 ### Phase 9: Web vocabulary tool
 A static page on **GitHub Pages** (free hosting, no server, works offline once loaded).
@@ -185,8 +186,9 @@ A static page on **GitHub Pages** (free hosting, no server, works offline once l
 - A desktop app isn't needed. If it's ever wanted, the same page can be wrapped later.
 
 ### Phase 10: Shipped vocabulary
-- Pick the word list (numbers, letters, musical terms, robot phrases) and build it with the web tool.
-- Voice licence decides the source; see Open decisions.
+- **Drafted 2026-12-08** (word lists, no recordings): `banks/core`, `solfege`, `chant`, `numbers-station`, `speeches`. Each is laid out in 12-word octaves for SEL CV. `make banks SAY="..."` builds a test library (49 KB) with macOS `say`. Details and playing ideas: `banks/README.md`.
+- Ideas not drafted yet: vocal percussion (boom, tss, ka), vowels and syllables for choir pads, public-domain poetry (Poe, Shakespeare), a countdown and launch bank.
+- Next: record the words (voice licence, see Open decisions), listen in VCV, and trim the lists to what plays well.
 
 ### Later ideas
 - WebSerial bank upload without BOOTSEL (needs USB CDC in the firmware).

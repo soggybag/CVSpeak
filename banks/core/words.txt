@@ -1,0 +1,87 @@
+# CORE: the everyday bank. Laid out in octaves, so SEL CV (one word per
+# semitone) lands on a family: 0 V numbers, 1 V colors, 2 V robot,
+# 3 V synth words, 4 V and up everything else.
+
+# 0 V: numbers 0-11
+zero
+one
+two
+three
+four
+five
+six
+seven
+eight
+nine
+ten
+eleven
+
+# 1 V: colors (rainbow first)
+red
+orange
+yellow
+green
+blue
+indigo
+violet
+black
+white
+gray
+silver
+gold
+
+# 2 V: robot
+error
+warning
+system
+affirmative
+negative
+processing
+initializing
+danger
+override
+malfunction
+computer
+robot
+
+# 3 V: synth
+oscillator
+filter
+envelope
+attack
+decay
+sustain
+release
+voltage
+gate
+trigger
+clock
+modulate
+
+# 4 V: more numbers
+twelve
+thirteen
+fourteen
+fifteen
+sixteen
+seventeen
+eighteen
+nineteen
+twenty
+hundred
+thousand
+point
+
+# 5 V: directions and switches
+yes
+no
+stop
+go
+left
+right
+up
+down
+on
+off
+start
+minus

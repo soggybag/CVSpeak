@@ -989,7 +989,10 @@ static void testVoiceAndUiUseLoadedBank() {
     Ui ui;
     ui.settings().word = 40;
     ui.settings().phrase = 7;
-    ui.setBank(&b);
+    BankLibrary lib;
+    lib.add(b);
+    ui.setLibrary(&lib);
+    CHECK(&ui.bank() == &lib[0]);
     CHECK(ui.settings().word == 0 && ui.settings().phrase == 0);  // 40 % 2, 7 % 1
     Framebuffer fb;
     UiStatus st;
@@ -1027,6 +1030,97 @@ static void testResampleTo8k() {
     }
     const std::vector<float> same = {0.1f, -0.2f, 0.3f};
     CHECK(resampleTo8k(same, 8000) == same);
+}
+
+// Several banks in one library; the BANK menu switches between them.
+static void testBankLibrary() {
+    const Bank& bi = Bank::builtin();
+    CHECK(std::strcmp(bi.name(), "BUILT-IN") == 0);
+    const LpcWord two[] = {bi.word(0), bi.word(1)};
+    const std::vector<uint8_t> a = writeBank(bi, "CORE");
+    const std::vector<uint8_t> b = writeBank(Bank::fromArrays(two, 2, nullptr, 0), "TINY");
+    const std::vector<uint8_t> unnamed = writeBank(Bank::fromArrays(two, 1, nullptr, 0));
+    CHECK(writeBank(bi, "SIXTEEN CHARS 16").empty());  // name too long
+    const std::vector<uint8_t> lib = writeLibrary({a, b, unnamed});
+    CHECK(!lib.empty() && lib.size() % 4 == 0);
+
+    BankLibrary l;
+    int skipped = -1;
+    CHECK(l.addImage(lib.data(), lib.size(), &skipped) == BankStatus::Ok && skipped == 0);
+    CHECK(l.count() == 3);
+    CHECK(std::strcmp(l[0].name(), "CORE") == 0 && l[0].numWords() == bi.numWords());
+    CHECK(std::strcmp(l[1].name(), "TINY") == 0 && l[1].numWords() == 2 && l[1].numPhrases() == 0);
+    CHECK(std::strcmp(l[2].name(), "") == 0 && l[2].numWords() == 1);
+    CHECK(l.find("TINY") == 1 && l.find("NOPE") == -1);
+    CHECK(l.add(bi) && l.count() == 4);
+
+    // A plain bank image is a library of one.
+    BankLibrary one;
+    CHECK(one.addImage(b.data(), b.size()) == BankStatus::Ok && one.count() == 1);
+    // Stale flash after a shorter library is ignored (the table says where banks are).
+    std::vector<uint8_t> flash(lib);
+    flash.insert(flash.end(), a.begin(), a.end());
+    BankLibrary f;
+    CHECK(f.addImage(flash.data(), flash.size()) == BankStatus::Ok && f.count() == 3);
+    // One damaged bank is skipped, the others still load.
+    std::vector<uint8_t> hurt(lib);
+    const uint32_t off1 = hurt[24] | (hurt[25] << 8) | (hurt[26] << 16) | (hurt[27] << 24);  // entry 1 offset
+    hurt[off1 + 40] ^= 0xFF;
+    BankLibrary h;
+    CHECK(h.addImage(hurt.data(), hurt.size(), &skipped) == BankStatus::Ok && skipped == 1 && h.count() == 2);
+    std::vector<uint8_t> erased(64, 0xFF);
+    BankLibrary e;
+    CHECK(e.addImage(erased.data(), erased.size()) == BankStatus::BadMagic && e.count() == 0);
+    CHECK(writeLibrary({}).empty());
+
+    // The BANK menu item.
+    Ui ui;
+    ui.setLibrary(&l);
+    ui.settings().word = 40;
+    ui.push();  // menu, cursor on BANK
+    CHECK(ui.cursor() == Ui::kItemBank);
+    ui.push();  // edit
+    ui.turn(1);
+    CHECK(ui.settings().bank == 1 && &ui.bank() == &l[1]);
+    CHECK(ui.settings().word == 0);  // 40 wrapped into TINY's 2 words
+    ui.turn(3);
+    CHECK(ui.settings().bank == 0);  // wraps
+    Framebuffer fb;
+    ui.render(fb, UiStatus{});
+    // Voice follows the UI's bank.
+    Voice v;
+    v.setSampleRate(kRate);
+    v.setBank(&ui.bank());
+    CHECK(&v.bank() == &l[0]);
+}
+
+// A 300-word phrase (longer than the display's 128-word layout window)
+// renders at every position without reading out of range.
+static void testLongPhraseDisplay() {
+    static uint16_t ids[300];
+    for (int i = 0; i < 300; ++i) ids[i] = static_cast<uint16_t>(i % Bank::builtin().numWords());
+    const Phrase p[] = {{"LONG", ids, 300}};
+    std::vector<LpcWord> words;
+    for (int i = 0; i < Bank::builtin().numWords(); ++i) words.push_back(Bank::builtin().word(i));
+    const Bank b = Bank::fromArrays(words.data(), static_cast<int>(words.size()), p, 1);
+    BankLibrary lib;
+    lib.add(b);
+    Ui ui;
+    ui.setLibrary(&lib);
+    ui.settings().mode = Mode::Phrase;
+    Framebuffer fb;
+    for (int pos : {0, 63, 64, 127, 128, 200, 299}) {
+        UiStatus st;
+        st.seqPhrase = 0;
+        st.speaking = true;
+        st.spokenPos = pos;
+        st.nextPos = (pos + 1) % 300;
+        ui.render(fb, st);
+        int lit = 0;
+        for (int y = 13; y < 64; ++y)
+            for (int x = 0; x < 128; ++x) lit += fb.pixel(x, y);
+        CHECK(lit > 50);  // words drawn, including the inverted one
+    }
 }
 
 int main() {
@@ -1073,6 +1167,8 @@ int main() {
         {"UI renders all states", testUiRendersAllStates},
         {"resample to 8 kHz", testResampleTo8k},
         {"bank image round-trip", testBankRoundTrip},
+        {"bank library + BANK menu", testBankLibrary},
+        {"long phrase display", testLongPhraseDisplay},
         {"bank rejects bad images", testBankRejectsBadImages},
         {"voice and UI use a loaded bank", testVoiceAndUiUseLoadedBank},
     };

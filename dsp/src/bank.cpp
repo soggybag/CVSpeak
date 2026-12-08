@@ -63,18 +63,33 @@ const char* bankStatusName(BankStatus s) {
     return "?";
 }
 
-uint32_t crc32(const uint8_t* data, size_t size, uint32_t crc) {
-    // Bitwise (no 1 KB table): it runs once at boot or load.
-    crc = ~crc;
-    for (size_t i = 0; i < size; ++i) {
-        crc ^= data[i];
-        for (int b = 0; b < 8; ++b) crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+namespace {
+// Table-driven: the module checks up to 3 MB of banks at power-up.
+struct CrcTable {
+    uint32_t t[256];
+    constexpr CrcTable() : t() {
+        for (uint32_t i = 0; i < 256; ++i) {
+            uint32_t c = i;
+            for (int b = 0; b < 8; ++b) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+            t[i] = c;
+        }
     }
+};
+constexpr CrcTable kCrc;
+}  // namespace
+
+uint32_t crc32(const uint8_t* data, size_t size, uint32_t crc) {
+    crc = ~crc;
+    for (size_t i = 0; i < size; ++i) crc = kCrc.t[(crc ^ data[i]) & 0xFFu] ^ (crc >> 8);
     return ~crc;
 }
 
 const Bank& Bank::builtin() {
-    static const Bank b = fromArrays(kWords, kNumWords, kPhrases, kNumPhrases);
+    static const Bank b = [] {
+        Bank x = fromArrays(kWords, kNumWords, kPhrases, kNumPhrases);
+        x.name_ = "BUILT-IN";
+        return x;
+    }();
     return b;
 }
 
@@ -103,7 +118,9 @@ BankStatus Bank::open(const uint8_t* image, size_t available, Bank& out) {
     const int numPhrases = rd16(image + 18);
     const uint32_t wordTable = rd32(image + 20);
     const uint32_t phraseTable = rd32(image + 24);
+    const uint32_t nameOff = rd32(image + 28);
     if (numWords < 1) return BankStatus::BadLayout;
+    if (nameOff != 0 && !stringAt(image, size, nameOff, bank::kMaxBankName)) return BankStatus::BadLayout;
     if (!inside(wordTable, numWords * kWordEntrySize, size)) return BankStatus::BadLayout;
     if (!inside(phraseTable, numPhrases * kPhraseEntrySize, size)) return BankStatus::BadLayout;
 
@@ -127,6 +144,7 @@ BankStatus Bank::open(const uint8_t* image, size_t available, Bank& out) {
 
     Bank b;
     b.image_ = image;
+    b.name_ = nameOff ? reinterpret_cast<const char*>(image + nameOff) : nullptr;
     b.imageSize_ = size;
     b.wordTable_ = wordTable;
     b.phraseTable_ = phraseTable;
@@ -177,10 +195,12 @@ int Bank::findPhrase(const char* text) const {
     return -1;
 }
 
-std::vector<uint8_t> writeBank(const Bank& src) {
+std::vector<uint8_t> writeBank(const Bank& src, const char* name) {
     using namespace bank;
     const int nw = src.numWords(), np = src.numPhrases();
     if (nw < 1 || nw > kMaxWords || np > kMaxWords) return {};
+    const size_t nameLen = name ? std::strlen(name) : 0;
+    if (nameLen > static_cast<size_t>(kMaxBankName)) return {};
 
     // Layout: header, word table, phrase table, then for each word its name
     // and data, then for each phrase its word list (aligned) and text.
@@ -225,9 +245,11 @@ std::vector<uint8_t> writeBank(const Bank& src) {
         wr32(v, e + 4, listOff);
         wr16(v, e + 8, p.length);
     }
+    const uint32_t nameOff = nameLen ? append(name, nameLen + 1) : 0;
     while (v.size() % 4) v.push_back(0);
 
     std::memcpy(v.data(), kMagic, 4);
+    wr32(v, 28, nameOff);
     wr16(v, 4, kVersion);
     wr16(v, 6, kHeaderSize);
     wr32(v, 8, static_cast<uint32_t>(v.size()));
@@ -236,6 +258,78 @@ std::vector<uint8_t> writeBank(const Bank& src) {
     wr32(v, 20, wordTable);
     wr32(v, 24, phraseTable);
     wr32(v, 12, crc32(v.data() + 16, v.size() - 16));
+    return v;
+}
+
+// ---- Libraries ---------------------------------------------------------------
+
+bool BankLibrary::add(const Bank& b) {
+    if (count_ >= bank::kMaxBanks + 1) return false;
+    banks_[count_++] = b;
+    return true;
+}
+
+int BankLibrary::find(const char* name) const {
+    if (!name) return -1;
+    for (int i = 0; i < count_; ++i)
+        if (std::strcmp(banks_[i].name(), name) == 0) return i;
+    return -1;
+}
+
+BankStatus BankLibrary::addImage(const uint8_t* image, size_t available, int* skipped) {
+    using namespace bank;
+    if (skipped) *skipped = 0;
+    if (!image || available < kLibraryHeaderSize) return BankStatus::TooSmall;
+    if (std::memcmp(image, kMagic, 4) == 0) {  // a plain bank
+        Bank b;
+        const BankStatus st = Bank::open(image, available, b);
+        if (st == BankStatus::Ok) add(b);
+        return st;
+    }
+    if (std::memcmp(image, kLibraryMagic, 4) != 0) return BankStatus::BadMagic;
+    if (rd16(image + 4) != kVersion) return BankStatus::BadVersion;
+    const int count = rd16(image + 6);
+    const uint32_t size = rd32(image + 8);
+    if (count < 1 || count > kMaxBanks) return BankStatus::BadLayout;
+    const uint32_t tableEnd = kLibraryHeaderSize + 8u * static_cast<uint32_t>(count);
+    if (size < tableEnd) return BankStatus::BadLayout;
+    if (size > available) return BankStatus::TooSmall;
+    if (crc32(image + kLibraryHeaderSize, tableEnd - kLibraryHeaderSize) != rd32(image + 12)) return BankStatus::BadCrc;
+    int added = 0, bad = 0;
+    for (int i = 0; i < count; ++i) {
+        const uint32_t off = rd32(image + kLibraryHeaderSize + 8 * i);
+        const uint32_t len = rd32(image + kLibraryHeaderSize + 8 * i + 4);
+        Bank b;
+        if (off % 4 == 0 && off >= tableEnd && inside(off, len, size) &&
+            Bank::open(image + off, len, b) == BankStatus::Ok && add(b)) {
+            ++added;
+        } else {
+            ++bad;
+        }
+    }
+    if (skipped) *skipped = bad;
+    return added ? BankStatus::Ok : BankStatus::BadWord;
+}
+
+std::vector<uint8_t> writeLibrary(const std::vector<std::vector<uint8_t>>& banks) {
+    using namespace bank;
+    if (banks.empty() || banks.size() > static_cast<size_t>(kMaxBanks)) return {};
+    const uint32_t tableEnd = kLibraryHeaderSize + 8u * static_cast<uint32_t>(banks.size());
+    std::vector<uint8_t> v(tableEnd, 0);
+    for (size_t i = 0; i < banks.size(); ++i) {
+        Bank check;
+        if (Bank::open(banks[i].data(), banks[i].size(), check) != BankStatus::Ok) return {};
+        while (v.size() % 4) v.push_back(0);
+        wr32(v, kLibraryHeaderSize + 8 * i, static_cast<uint32_t>(v.size()));
+        wr32(v, kLibraryHeaderSize + 8 * i + 4, static_cast<uint32_t>(check.imageSize()));
+        v.insert(v.end(), banks[i].begin(), banks[i].begin() + static_cast<long>(check.imageSize()));
+    }
+    while (v.size() % 4) v.push_back(0);
+    std::memcpy(v.data(), kLibraryMagic, 4);
+    wr16(v, 4, kVersion);
+    wr16(v, 6, static_cast<uint16_t>(banks.size()));
+    wr32(v, 8, static_cast<uint32_t>(v.size()));
+    wr32(v, 12, crc32(v.data() + kLibraryHeaderSize, tableEnd - kLibraryHeaderSize));
     return v;
 }
 

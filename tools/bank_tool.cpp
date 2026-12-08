@@ -1,10 +1,13 @@
 // Bank image tool (desktop). See dsp/include/cvspeak/bank.h for the format.
 //
-//   bank_tool make  DIR OUT.cvbank [--say VOICE]
+//   bank_tool make  DIR OUT.cvbank [--name NAME] [--say VOICE]
 //                                       build a bank from a folder of WAVs (+ .uf2 beside it)
+//   bank_tool pack  OUT.cvbank IN.cvbank...
+//                                       put up to 16 banks in one library (+ .uf2 beside it);
+//                                       the module's BANK menu switches between them
 //   bank_tool build OUT.cvbank          write the built-in vocabulary as a bank image
-//   bank_tool info  FILE.cvbank         check an image and list its words and phrases
-//   bank_tool uf2   IN.cvbank OUT.uf2   wrap an image for drag-and-drop onto the Pico 2
+//   bank_tool info  FILE.cvbank         check a bank or library and list what's in it
+//   bank_tool uf2   IN.cvbank OUT.uf2   wrap a bank or library for drag-and-drop onto the Pico 2
 //
 // A bank folder (see banks/README.md):
 //   hello.wav, robot.wav, ...   one recording per word, named after the word.
@@ -16,7 +19,8 @@
 // Word order (= the SEL CV note order): words.txt, then new words from
 // phrases.txt in order of first use, then any other WAVs, alphabetically.
 // --say VOICE speaks any word that has no WAV with macOS `say` (check the
-// voice's licence before shipping it).
+// voice's licence before shipping it). --name sets the name the BANK menu
+// shows (default: the folder name, upper case, up to 15 characters).
 //
 // To install a bank on the module: hold BOOTSEL, plug in USB, drag the .uf2
 // onto the RP2350 drive. Only the bank region (flash 1 MB and up) is written;
@@ -95,14 +99,31 @@ std::vector<uint8_t> makeUf2(const std::vector<uint8_t>& data, uint32_t address)
     return out;
 }
 
+// Writes OUT.uf2 next to OUT.cvbank, if it fits the module's flash.
+int writeUf2Beside(const fs::path& outPath, const std::vector<uint8_t>& img) {
+    if (img.size() > bank::kFlashRegionSize) {
+        std::printf("too big for the module's %u KB bank region (VCV only)\n", bank::kFlashRegionSize / 1024);
+        return 0;
+    }
+    fs::path uf2Path = outPath;
+    uf2Path.replace_extension(".uf2");
+    if (!writeFile(uf2Path.c_str(), makeUf2(img, bank::kXipAddress))) {
+        std::fprintf(stderr, "can't write %s\n", uf2Path.c_str());
+        return 1;
+    }
+    std::printf("%s: for the module (hold BOOTSEL, plug in, drag it onto RP2350)\n", uf2Path.c_str());
+    return 0;
+}
+
 // ---- make: folder of WAVs -> bank ------------------------------------------
 
-// Upper case, keeping letters, digits and apostrophes (as make_phrases.py).
+// Upper case, keeping letters, digits, apostrophes and # (for note names
+// like C#; make_phrases.py, for the built-in bank, drops #).
 std::string normalize(const std::string& token) {
     std::string out;
     for (char c : token) {
         const char u = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        if ((u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9') || u == '\'') out += u;
+        if ((u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9') || u == '\'' || u == '#') out += u;
     }
     return out;
 }
@@ -142,7 +163,7 @@ std::string shellQuote(const std::string& s) {
     return out + "'";
 }
 
-int makeBank(const fs::path& dir, const fs::path& outPath, const char* sayVoice) {
+int makeBank(const fs::path& dir, const fs::path& outPath, const char* sayVoice, std::string bankName) {
     if (!fs::is_directory(dir)) {
         std::fprintf(stderr, "%s: not a folder\n", dir.c_str());
         return 1;
@@ -313,8 +334,18 @@ int makeBank(const fs::path& dir, const fs::path& outPath, const char* sayVoice)
     for (size_t i = 0; i < phraseList.size(); ++i)
         phrases.push_back({phraseList[i].first.c_str(), lists[i].data(), static_cast<uint16_t>(lists[i].size())});
 
+    if (bankName.empty()) {
+        fs::path d = fs::absolute(dir).lexically_normal();
+        if (d.filename().empty()) d = d.parent_path();  // "banks/core/"
+        for (char c : d.filename().string()) {
+            const char u = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            bankName += (u == '_' || u == '-') ? ' ' : u;
+        }
+    }
+    if (bankName.size() > static_cast<size_t>(bank::kMaxBankName)) bankName.resize(bank::kMaxBankName);
     const std::vector<uint8_t> img = writeBank(Bank::fromArrays(words.data(), static_cast<int>(words.size()),
-                                                                phrases.data(), static_cast<int>(phrases.size())));
+                                                                phrases.data(), static_cast<int>(phrases.size())),
+                                               bankName.c_str());
     if (img.empty()) {
         std::fprintf(stderr, "couldn't build the bank (a word over 65535 bytes?)\n");
         return 1;
@@ -323,41 +354,44 @@ int makeBank(const fs::path& dir, const fs::path& outPath, const char* sayVoice)
         std::fprintf(stderr, "can't write %s\n", outPath.c_str());
         return 1;
     }
-    std::printf("\n%s: %zu words, %zu phrases, %zu bytes (%zu of LPC data)%s\n", outPath.c_str(), words.size(),
+    std::printf("\n%s: bank \"%s\", %zu words, %zu phrases, %zu bytes (%zu of LPC data)%s\n", outPath.c_str(),
+                bankName.c_str(), words.size(),
                 phrases.size(), img.size(), lpcBytes,
                 warnings ? "; see the notes above" : "");
-    if (img.size() <= bank::kFlashRegionSize) {
-        fs::path uf2Path = outPath;
-        uf2Path.replace_extension(".uf2");
-        if (!writeFile(uf2Path.c_str(), makeUf2(img, bank::kXipAddress))) {
-            std::fprintf(stderr, "can't write %s\n", uf2Path.c_str());
-            return 1;
-        }
-        std::printf("%s: for the module (hold BOOTSEL, plug in, drag it onto RP2350)\n", uf2Path.c_str());
-    } else {
-        std::printf("too big for the module's %u KB bank region (VCV only)\n", bank::kFlashRegionSize / 1024);
-    }
-    return 0;
+    return writeUf2Beside(outPath, img);
 }
 
 int usage() {
     std::fprintf(stderr,
-                 "usage: bank_tool make DIR OUT.cvbank [--say VOICE]\n"
+                 "usage: bank_tool make DIR OUT.cvbank [--name NAME] [--say VOICE]\n"
+                 "       bank_tool pack OUT.cvbank IN.cvbank...\n"
                  "       bank_tool build OUT.cvbank\n"
                  "       bank_tool info FILE.cvbank\n"
                  "       bank_tool uf2 IN.cvbank OUT.uf2\n");
     return 2;
 }
 
-int openOrComplain(const char* path, std::vector<uint8_t>& data, Bank& bank) {
+// Reads a bank or library file into `data` and `lib`.
+int openOrComplain(const char* path, std::vector<uint8_t>& data, BankLibrary& lib, uint32_t* size = nullptr) {
     if (!readFile(path, data)) {
         std::fprintf(stderr, "can't read %s\n", path);
         return 1;
     }
-    const BankStatus st = Bank::open(data.data(), data.size(), bank);
+    int skipped = 0;
+    const BankStatus st = lib.addImage(data.data(), data.size(), &skipped);
     if (st != BankStatus::Ok) {
         std::fprintf(stderr, "%s: %s\n", path, bankStatusName(st));
         return 1;
+    }
+    if (skipped) {
+        std::fprintf(stderr, "%s: %d damaged bank%s\n", path, skipped, skipped == 1 ? "" : "s");
+        return 1;
+    }
+    if (size) {
+        // Bytes the image itself uses (a library's size field, or the bank's).
+        *size = std::memcmp(data.data(), bank::kLibraryMagic, 4) == 0
+                    ? static_cast<uint32_t>(data[8] | (data[9] << 8) | (data[10] << 16) | (data[11] << 24))
+                    : static_cast<uint32_t>(lib[0].imageSize());
     }
     return 0;
 }
@@ -368,11 +402,60 @@ int main(int argc, char** argv) {
     if (argc < 3) return usage();
     const std::string cmd = argv[1];
 
-    if (cmd == "make" && (argc == 4 || (argc == 6 && std::strcmp(argv[4], "--say") == 0)))
-        return makeBank(argv[2], argv[3], argc == 6 ? argv[5] : nullptr);
+    if (cmd == "make" && argc >= 4) {
+        const char* say = nullptr;
+        std::string name;
+        for (int i = 4; i < argc; ++i) {
+            if (std::strcmp(argv[i], "--say") == 0 && i + 1 < argc) {
+                say = argv[++i];
+            } else if (std::strcmp(argv[i], "--name") == 0 && i + 1 < argc) {
+                name = argv[++i];
+                for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+                if (name.size() > static_cast<size_t>(bank::kMaxBankName)) {
+                    std::fprintf(stderr, "--name: up to %d characters\n", bank::kMaxBankName);
+                    return 2;
+                }
+            } else {
+                return usage();
+            }
+        }
+        return makeBank(argv[2], argv[3], say, name);
+    }
+
+    if (cmd == "pack" && argc >= 4) {
+        std::vector<std::vector<uint8_t>> banks;
+        for (int i = 3; i < argc; ++i) {
+            std::vector<uint8_t> data;
+            Bank b;
+            if (!readFile(argv[i], data)) {
+                std::fprintf(stderr, "can't read %s\n", argv[i]);
+                return 1;
+            }
+            const BankStatus st = Bank::open(data.data(), data.size(), b);
+            if (st != BankStatus::Ok) {
+                std::fprintf(stderr, "%s: %s (pack takes single banks, not libraries)\n", argv[i], bankStatusName(st));
+                return 1;
+            }
+            std::printf("  %2zu  %-15s %6d words %5d phrases %8zu bytes\n", banks.size() + 1, b.name(),
+                        b.numWords(), b.numPhrases(), b.imageSize());
+            banks.push_back(std::move(data));
+        }
+        if (banks.size() > static_cast<size_t>(bank::kMaxBanks)) {
+            std::fprintf(stderr, "%zu banks: a library holds up to %d\n", banks.size(), bank::kMaxBanks);
+            return 1;
+        }
+        const std::vector<uint8_t> lib = writeLibrary(banks);
+        if (lib.empty() || !writeFile(argv[2], lib)) {
+            std::fprintf(stderr, "can't write %s\n", argv[2]);
+            return 1;
+        }
+        std::printf("%s: %zu banks, %zu bytes (%.1f%% of the module's %u KB)\n", argv[2], banks.size(), lib.size(),
+                    100.0 * static_cast<double>(lib.size()) / bank::kFlashRegionSize, bank::kFlashRegionSize / 1024);
+        return writeUf2Beside(argv[2], lib);
+    }
 
     if (cmd == "build" && argc == 3) {
-        const std::vector<uint8_t> img = writeBank(Bank::builtin());
+        const std::vector<uint8_t> img = writeBank(Bank::builtin(), Bank::builtin().name());
         if (img.empty() || !writeFile(argv[2], img)) {
             std::fprintf(stderr, "can't write %s\n", argv[2]);
             return 1;
@@ -384,36 +467,41 @@ int main(int argc, char** argv) {
 
     if (cmd == "info" && argc == 3) {
         std::vector<uint8_t> data;
-        Bank b;
-        if (int r = openOrComplain(argv[2], data, b)) return r;
-        size_t lpcBytes = 0;
-        for (int i = 0; i < b.numWords(); ++i) lpcBytes += b.word(i).bytes;
-        std::printf("%s: ok, %d words, %d phrases, %zu bytes (%zu of LPC data, %.0f bytes/word)\n", argv[2],
-                    b.numWords(), b.numPhrases(), b.imageSize(), lpcBytes,
-                    static_cast<double>(b.imageSize()) / b.numWords());
-        std::printf("flash use: %.1f%% of the %u KB bank region\n",
-                    100.0 * static_cast<double>(b.imageSize()) / bank::kFlashRegionSize,
+        BankLibrary lib;
+        uint32_t size = 0;
+        if (int r = openOrComplain(argv[2], data, lib, &size)) return r;
+        std::printf("%s: ok, %d bank%s, %u bytes (%.1f%% of the module's %u KB bank region)\n", argv[2], lib.count(),
+                    lib.count() == 1 ? "" : "s", size, 100.0 * size / bank::kFlashRegionSize,
                     bank::kFlashRegionSize / 1024);
-        std::printf("\nwords:\n");
-        for (int i = 0; i < b.numWords(); ++i) {
-            const LpcWord w = b.word(i);
-            std::printf("  %4d  %-16s %3u frames %4u bytes\n", i, w.name, w.frames, w.bytes);
+        for (int k = 0; k < lib.count(); ++k) {
+            const Bank& b = lib[k];
+            size_t lpcBytes = 0;
+            for (int i = 0; i < b.numWords(); ++i) lpcBytes += b.word(i).bytes;
+            std::printf("\n== bank %d \"%s\": %d words, %d phrases, %zu bytes (%zu of LPC data, %.0f bytes/word)\n",
+                        k + 1, b.name(), b.numWords(), b.numPhrases(), b.imageSize(), lpcBytes,
+                        static_cast<double>(b.imageSize()) / b.numWords());
+            std::printf("words:\n");
+            for (int i = 0; i < b.numWords(); ++i) {
+                const LpcWord w = b.word(i);
+                std::printf("  %4d  %-16s %3u frames %4u bytes\n", i, w.name, w.frames, w.bytes);
+            }
+            std::printf("phrases:\n");
+            for (int i = 0; i < b.numPhrases(); ++i) std::printf("  %4d  %s\n", i, b.phrase(i).text);
         }
-        std::printf("\nphrases:\n");
-        for (int i = 0; i < b.numPhrases(); ++i) std::printf("  %4d  %s\n", i, b.phrase(i).text);
         return 0;
     }
 
     if (cmd == "uf2" && argc == 4) {
         std::vector<uint8_t> data;
-        Bank b;
-        if (int r = openOrComplain(argv[2], data, b)) return r;
-        if (b.imageSize() > bank::kFlashRegionSize) {
-            std::fprintf(stderr, "%s: %zu bytes, larger than the %u byte bank region\n", argv[2], b.imageSize(),
+        BankLibrary lib;
+        uint32_t size = 0;
+        if (int r = openOrComplain(argv[2], data, lib, &size)) return r;
+        if (size > bank::kFlashRegionSize) {
+            std::fprintf(stderr, "%s: %u bytes, larger than the %u byte bank region\n", argv[2], size,
                          bank::kFlashRegionSize);
             return 1;
         }
-        data.resize(b.imageSize());
+        data.resize(size);
         const std::vector<uint8_t> uf2 = makeUf2(data, bank::kXipAddress);
         if (!writeFile(argv[3], uf2)) {
             std::fprintf(stderr, "can't write %s\n", argv[3]);

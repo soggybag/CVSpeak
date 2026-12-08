@@ -2,7 +2,9 @@
 //   make screens
 
 #include <cstdio>
+#include <vector>
 
+#include "cvspeak/bank.h"
 #include "cvspeak/ui.h"
 
 using namespace cvspeak;
@@ -67,10 +69,24 @@ int main() {
     ui.back();  // -> Word
 
     ui.push();
-    ui.turn(1);
+    ui.turn(2);
     show("Menu, cursor on Chirp", ui, st);
     ui.push();
     ui.turn(-3);
     show("Menu, editing Chirp", ui, st);
+    ui.back();
+
+    // BANK: a library of two (the built-in words under the longest name).
+    const std::vector<uint8_t> img = writeBank(Bank::builtin(), "NUMBERS STATION");
+    Bank named;
+    Bank::open(img.data(), img.size(), named);
+    BankLibrary lib;
+    lib.add(Bank::builtin());
+    lib.add(named);
+    ui.setLibrary(&lib);
+    ui.turn(-10);  // cursor to the top
+    ui.push();
+    ui.turn(1);
+    show("Menu, editing BANK (longest name)", ui, st);
     return 0;
 }

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <initializer_list>
 
+#include "cvspeak/bank.h"
 #include "cvspeak/voice.h"
 #include "hardware/gpio.h"
 #include "hardware/pio.h"
@@ -46,7 +47,7 @@ PIO pio = pio0;
 uint sm = 0;
 #endif
 cvspeak::Voice voice;
-const cvspeak::Bank* g_bank = nullptr;
+const cvspeak::BankLibrary* g_library = nullptr;
 
 [[maybe_unused]] int16_t toPcm(float x) {
     const float s = x * 32767.f;
@@ -55,7 +56,8 @@ const cvspeak::Bank* g_bank = nullptr;
 
 void core1Main() {
     voice.setSampleRate(kSampleRate);
-    voice.setBank(g_bank);
+    voice.setBank(&(*g_library)[0]);
+    int bank = 0;
     voice.seed(get_rand_32());  // a different Turing loop at each power-up
 
     bool trigWas = false, resetWas = false;
@@ -65,6 +67,10 @@ void core1Main() {
 
     for (;;) {
         const Controls c = g_shared.read();
+        if (c.bank != bank && c.bank >= 0 && c.bank < g_library->count()) {
+            bank = c.bank;
+            voice.setBank(&(*g_library)[bank]);  // stops the current word
+        }
         cvspeak::VoiceInputs in;
         in.pitch = c.pitch;
         in.speed = c.speed;
@@ -152,8 +158,8 @@ void core1Main() {
 
 }  // namespace
 
-void start(const cvspeak::Bank* bank) {
-    g_bank = bank;
+void start(const cvspeak::BankLibrary* library) {
+    g_library = library;
     for (unsigned p : {pins::kGateTrig, pins::kGateReset}) {
         gpio_init(p);
         gpio_set_dir(p, GPIO_IN);

@@ -97,13 +97,23 @@ Selection resolveSelection(const Bank& bank, const Settings& s, int cvOffset, fl
     return r;
 }
 
-void Ui::setBank(const Bank* bank) {
-    bank_ = bank ? bank : &Bank::builtin();
+const BankLibrary& Ui::builtinLibrary() {
+    static const BankLibrary lib = [] {
+        BankLibrary l;
+        l.add(Bank::builtin());
+        return l;
+    }();
+    return lib;
+}
+
+void Ui::setLibrary(const BankLibrary* library) {
+    library_ = library && library->count() > 0 ? library : &builtinLibrary();
     clampSettings();
 }
 
 void Ui::clampSettings() {
-    const int nw = bank_->numWords(), np = bank_->numPhrases();
+    settings_.bank = wrapIndex(settings_.bank, library_->count());
+    const int nw = bank().numWords(), np = bank().numPhrases();
     settings_.word = nw > 0 ? wrapIndex(settings_.word, nw) : 0;
     settings_.phrase = np > 0 ? wrapIndex(settings_.phrase, np) : 0;
     settings_.chirp = stepPercent(settings_.chirp, 0);
@@ -116,7 +126,7 @@ void Ui::turn(int detents) {
     if (detents == 0) return;
     if (screen_ == Screen::Main) {
         int& sel = selectsPhrase(settings_.mode) ? settings_.phrase : settings_.word;
-        sel = wrapIndex(sel + detents, countFor(*bank_, settings_.mode));
+        sel = wrapIndex(sel + detents, countFor(bank(), settings_.mode));
     } else if (editing_) {
         editItem(detents);
     } else {
@@ -146,6 +156,10 @@ void Ui::back() {
 
 void Ui::editItem(int detents) {
     switch (cursor_) {
+        case kItemBank:
+            settings_.bank = wrapIndex(settings_.bank + detents, library_->count());
+            clampSettings();  // keep the word and phrase in range
+            break;
         case kItemMode: settings_.mode = stepMode(settings_.mode, detents); break;
         case kItemChirp: settings_.chirp = stepPercent(settings_.chirp, detents); break;
         case kItemChange: settings_.change = stepPercent(settings_.change, detents); break;
@@ -163,7 +177,7 @@ void Ui::render(Framebuffer& fb, const UiStatus& status) const {
     fb.clear();
     if (screen_ == Screen::Menu) {
         renderMenu(fb);
-    } else if (selectsPhrase(settings_.mode) && bank_->numPhrases() > 0) {
+    } else if (selectsPhrase(settings_.mode) && bank().numPhrases() > 0) {
         renderPhraseMode(fb, status);
     } else {
         renderWordMode(fb, status);
@@ -173,7 +187,7 @@ void Ui::render(Framebuffer& fb, const UiStatus& status) const {
 // The selected word large, with its neighbours above and below so turning
 // the encoder feels like scrolling a list.
 void Ui::renderWordMode(Framebuffer& fb, const UiStatus& status) const {
-    const Bank& b = *bank_;
+    const Bank& b = bank();
     const int count = b.numWords();
     drawHeader(fb, "WORD", status.selected, count, status.cvOffset);
     if (count <= 0) return;
@@ -200,7 +214,7 @@ void Ui::renderWordMode(Framebuffer& fb, const UiStatus& status) const {
 // The selected phrase, word-wrapped. The word being spoken is inverted and
 // the word the next TRIG speaks is underlined. Long phrases scroll.
 void Ui::renderPhraseMode(Framebuffer& fb, const UiStatus& status) const {
-    const Bank& b = *bank_;
+    const Bank& b = bank();
     const int sel = wrapIndex(status.selected, b.numPhrases());
     const Phrase phrase = b.phrase(sel);
     int spoken = -1, next = 0;
@@ -208,6 +222,9 @@ void Ui::renderPhraseMode(Framebuffer& fb, const UiStatus& status) const {
         spoken = status.speaking ? status.spokenPos : -1;
         next = status.nextPos;
     }
+    // Status can lag a bank or phrase switch by a block: ignore stale positions.
+    if (spoken >= phrase.length) spoken = -1;
+    if (next >= phrase.length) next = 0;
     const Mode mode = settings_.mode;
     Text right;
     if (mode == Mode::Turing) {  // CHANGE in percent (after CV)
@@ -225,13 +242,19 @@ void Ui::renderPhraseMode(Framebuffer& fb, const UiStatus& status) const {
     constexpr int kMaxWords = 128;
     constexpr int kTop = 13, kLineHeight = 10;
     const int kLines = mode == Mode::Turing ? 4 : 5;  // Turing: loop drawn on the bottom row
-    int xs[kMaxWords], lines[kMaxWords];
-    const int n = phrase.length < kMaxWords ? phrase.length : kMaxWords;
+    int xs[kMaxWords] = {}, lines[kMaxWords] = {};
+    // Long phrases: lay out a window of up to kMaxWords words around the
+    // word in focus. Indices below are relative to `base`.
+    const int focusAbs = spoken >= 0 ? spoken : (next >= 0 && next < phrase.length ? next : 0);
+    int base = focusAbs - kMaxWords / 2;
+    if (base > phrase.length - kMaxWords) base = phrase.length - kMaxWords;
+    if (base < 0) base = 0;
+    const int n = phrase.length - base < kMaxWords ? phrase.length - base : kMaxWords;
     // 1 px margins so the spoken word's inverted box isn't clipped.
     constexpr int kLeft = 1, kRight = W - 1;
     int x = kLeft, line = 0;
     for (int i = 0; i < n; ++i) {
-        const int w = Framebuffer::textWidth(b.wordName(phrase.words[i]));
+        const int w = Framebuffer::textWidth(b.wordName(phrase.words[base + i]));
         if (x > kLeft && x + w > kRight) {
             x = kLeft;
             ++line;
@@ -241,7 +264,7 @@ void Ui::renderPhraseMode(Framebuffer& fb, const UiStatus& status) const {
         x += w + Framebuffer::kAdvance;
     }
 
-    const int focus = spoken >= 0 ? spoken : (next >= 0 && next < n ? next : 0);
+    const int focus = focusAbs - base;
     int first = lines[focus] - (kLines - 2);  // keep a line of context below
     if (first > lines[n - 1] - (kLines - 1)) first = lines[n - 1] - (kLines - 1);
     if (first < 0) first = 0;
@@ -249,21 +272,21 @@ void Ui::renderPhraseMode(Framebuffer& fb, const UiStatus& status) const {
     for (int i = 0; i < n; ++i) {
         const int l = lines[i] - first;
         if (l < 0 || l >= kLines) continue;
-        const char* word = b.wordName(phrase.words[i]);
+        const char* word = b.wordName(phrase.words[base + i]);
         const int y = kTop + l * kLineHeight;
         const int w = Framebuffer::textWidth(word);
-        if (i == spoken) {
+        if (base + i == spoken) {
             fb.fillRect(xs[i] - 1, y - 1, w + 2, Framebuffer::kGlyphHeight + 2);
             fb.drawText(xs[i], y, word, 1, false);
         } else {
             fb.drawText(xs[i], y, word);
         }
-        if (i == next && i != spoken) fb.hline(xs[i], y + Framebuffer::kGlyphHeight + 1, w);
+        if (base + i == next && base + i != spoken) fb.hline(xs[i], y + Framebuffer::kGlyphHeight + 1, w);
     }
 
     // Scroll hints when lines are hidden.
-    if (first > 0) fb.fillRect(W - 3, kTop, 3, 1);
-    if (lines[n - 1] - first >= kLines) fb.fillRect(W - 3, kTop + kLines * kLineHeight - 3, 3, 1);
+    if (first > 0 || base > 0) fb.fillRect(W - 3, kTop, 3, 1);
+    if (lines[n - 1] - first >= kLines || base + n < phrase.length) fb.fillRect(W - 3, kTop + kLines * kLineHeight - 3, 3, 1);
 }
 
 // The Turing loop on the bottom row: one cell per step, filled = 1. The cell
@@ -291,6 +314,18 @@ void Ui::renderMenu(Framebuffer& fb) const {
         const char* label = "";
         Text value;
         switch (i) {
+            case kItemBank: {
+                label = "BANK";
+                const char* name = bank().name();
+                if (*name) {
+                    char shown[bank::kMaxBankName + 1] = {};  // 15 chars fit beside the label
+                    for (int k = 0; k < bank::kMaxBankName && name[k]; ++k) shown[k] = name[k];
+                    value.add(shown);
+                } else {
+                    value.add("#").add(settings_.bank + 1);
+                }
+                break;
+            }
             case kItemMode:
                 label = "MODE";
                 value.add(modeName(settings_.mode));

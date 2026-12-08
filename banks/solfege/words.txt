@@ -1,0 +1,49 @@
+# SOLFEGE. Laid out so that SEL CV names the note it is given: patch the
+# same V/OCT into V/OCT and SEL, set Intonation to 0, and it sings its own
+# note names on pitch (with the encoder on DO, 0 V = C).
+#
+# 0 V: movable-do chromatic syllables, ascending (sharps)
+do = doe
+di = dee
+re = ray
+ri = ree
+mi = me
+fa = fah
+fi = fee
+sol = soul
+si = see
+la = lah
+li = lee
+ti = tea
+
+# 1 V: note names
+c = see
+c# = see sharp
+d = dee
+d# = dee sharp
+e = ee
+f = eff
+f# = eff sharp
+g = jee
+g# = jee sharp
+a = ay
+a# = ay sharp
+b = bee
+
+# 2 V: descending (flat) syllables, in chromatic order from DO
+ra = rah
+me = may
+se = say
+le = lay
+te = tay
+
+# then: flat note names and a few words
+db = dee flat
+eb = ee flat
+gb = jee flat
+ab = ay flat
+bb = bee flat
+sharp
+flat
+natural
+octave

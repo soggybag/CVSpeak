@@ -17,6 +17,7 @@ struct Controls {
     float bend = 0.f;
     float blend = 1.f;
     bool carrierPatched = false;
+    int bank = 0;             // index into the bank library
     cvspeak::Mode mode = cvspeak::Mode::Word;
     int selected = 0;         // word or phrase, after SEL CV
     int position = 0;         // Scan: word position (SEL CV)

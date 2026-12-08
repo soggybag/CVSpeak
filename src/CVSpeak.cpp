@@ -65,23 +65,32 @@ struct CVSpeak : Module {
     // View option: draw the display at the real 1.3" OLED size.
     bool hardwareDisplay = false;
 
-    // Word banks (.cvbank files, see dsp/include/cvspeak/bank.h). Every bank
-    // loaded is kept until the module is deleted: the display may still be
-    // drawing from the old one when the audio thread switches, and banks are
-    // small (~150 bytes a word). Only the GUI thread touches `loadedBanks`.
-    struct LoadedBank {
+    // Word banks: a .cvbank file holds one bank or a library of several
+    // (see dsp/include/cvspeak/bank.h); the built-in bank is always added last.
+    // Every file loaded is kept until the module is deleted: the display may
+    // still be drawing from the old one when the audio thread switches, and
+    // banks are small (~150 bytes a word). Only the GUI thread touches `loaded`.
+    struct LoadedLibrary {
         std::vector<uint8_t> image;
-        cvspeak::Bank bank;
+        cvspeak::BankLibrary library;
     };
-    std::vector<std::unique_ptr<LoadedBank>> loadedBanks;
-    std::string bankPath;   // empty = built-in
+    std::vector<std::unique_ptr<LoadedLibrary>> loaded;
+    std::string bankPath;   // empty = built-in only
     std::string bankError;  // why the last load failed, for the menu
-    // Set by the GUI thread, taken by process().
-    std::atomic<const cvspeak::Bank*> pendingBank{nullptr};
+    // Set by the GUI thread, taken by process(). Null = nothing pending.
+    std::atomic<const cvspeak::BankLibrary*> pendingLibrary{nullptr};
+    static const cvspeak::BankLibrary& builtinOnly() {
+        static const cvspeak::BankLibrary lib = [] {
+            cvspeak::BankLibrary l;
+            l.add(cvspeak::Bank::builtin());
+            return l;
+        }();
+        return lib;
+    }
 
     // Reads and checks a bank file. Returns null (and sets bankError) on failure.
-    const cvspeak::Bank* readBank(const std::string& path) {
-        auto lb = std::make_unique<LoadedBank>();
+    const cvspeak::BankLibrary* readLibrary(const std::string& path) {
+        auto ll = std::make_unique<LoadedLibrary>();
         FILE* f = std::fopen(path.c_str(), "rb");
         if (!f) {
             bankError = "can't open " + system::getFilename(path);
@@ -89,26 +98,28 @@ struct CVSpeak : Module {
         }
         uint8_t buf[65536];
         size_t n;
-        while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) lb->image.insert(lb->image.end(), buf, buf + n);
+        while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) ll->image.insert(ll->image.end(), buf, buf + n);
         std::fclose(f);
-        const cvspeak::BankStatus st = cvspeak::Bank::open(lb->image.data(), lb->image.size(), lb->bank);
+        int skipped = 0;
+        const cvspeak::BankStatus st = ll->library.addImage(ll->image.data(), ll->image.size(), &skipped);
         if (st != cvspeak::BankStatus::Ok) {
             bankError = system::getFilename(path) + ": " + cvspeak::bankStatusName(st);
             return nullptr;
         }
-        bankError.clear();
-        loadedBanks.push_back(std::move(lb));
-        return &loadedBanks.back()->bank;
+        bankError = skipped ? string::f("%d damaged bank(s) skipped", skipped) : "";
+        ll->library.add(cvspeak::Bank::builtin());
+        loaded.push_back(std::move(ll));
+        return &loaded.back()->library;
     }
 
-    // GUI thread. An empty path selects the built-in bank. On failure the
-    // current bank stays.
-    void useBank(const std::string& path) {
-        const cvspeak::Bank* b = &cvspeak::Bank::builtin();
-        if (!path.empty() && !(b = readBank(path))) return;
+    // GUI thread. An empty path goes back to the built-in bank alone. On
+    // failure the current banks stay.
+    void useBankFile(const std::string& path) {
+        const cvspeak::BankLibrary* lib = &builtinOnly();
+        if (!path.empty() && !(lib = readLibrary(path))) return;
         bankPath = path;
         if (path.empty()) bankError.clear();
-        pendingBank.store(b);
+        pendingLibrary.store(lib);
     }
 
     CVSpeak() {
@@ -150,18 +161,21 @@ struct CVSpeak : Module {
 
     void onReset(const ResetEvent& e) override {
         Module::onReset(e);
+        const cvspeak::BankLibrary* lib = &ui.library();  // keep the loaded banks
         ui = cvspeak::Ui{};
+        ui.setLibrary(lib);
     }
 
     void process(const ProcessArgs& args) override {
-        if (const cvspeak::Bank* b = pendingBank.exchange(nullptr)) {
-            voice.setBank(b);
-            ui.setBank(b);
+        if (const cvspeak::BankLibrary* lib = pendingLibrary.exchange(nullptr)) {
+            ui.settings().bank = 0;
+            ui.setLibrary(lib);
         }
         if (encoderTurns.load(std::memory_order_relaxed)) ui.turn(encoderTurns.exchange(0));
         if (encoderPushes.load(std::memory_order_relaxed))
             for (int n = encoderPushes.exchange(0); n > 0; --n) ui.push();
         if (backButton.process(params[BACK_PARAM].getValue())) ui.back();
+        if (&ui.bank() != &voice.bank()) voice.setBank(&ui.bank());  // BANK menu or a new file
 
         const cvspeak::Settings& s = ui.settings();
         const bool selPatched = inputs[SELECT_INPUT].isConnected();
@@ -229,6 +243,8 @@ struct CVSpeak : Module {
         if (bank.numWords() > 0) json_object_set_new(rootJ, "word", json_string(bank.wordName(s.word)));
         if (bank.numPhrases() > 0) json_object_set_new(rootJ, "phrase", json_string(bank.phrase(s.phrase).text));
         if (!bankPath.empty()) json_object_set_new(rootJ, "bank", json_string(bankPath.c_str()));
+        json_object_set_new(rootJ, "bankName", json_string(bank.name()));
+        json_object_set_new(rootJ, "bankIndex", json_integer(s.bank));
         json_object_set_new(rootJ, "wordIndex", json_integer(s.word));
         json_object_set_new(rootJ, "phraseIndex", json_integer(s.phrase));
         json_object_set_new(rootJ, "chirp", json_real(s.chirp));
@@ -241,16 +257,22 @@ struct CVSpeak : Module {
         // If the file has gone, the built-in bank plays and the path is kept
         // (saved again) so moving the file back restores it.
         const char* path = json_string_value(json_object_get(rootJ, "bank"));
-        const cvspeak::Bank* bank = &cvspeak::Bank::builtin();
+        const cvspeak::BankLibrary* lib = &builtinOnly();
         bankPath = path ? path : "";
         bankError.clear();
         if (path) {
-            if (const cvspeak::Bank* b = readBank(path)) bank = b;
+            if (const cvspeak::BankLibrary* l = readLibrary(path)) lib = l;
         }
-        ui.setBank(bank);
-        pendingBank.store(bank);
-
         cvspeak::Settings& s = ui.settings();
+        // The bank by name (survives reordering the library), else by index.
+        s.bank = 0;
+        if (json_t* j = json_object_get(rootJ, "bankIndex")) s.bank = json_integer_value(j);
+        const int named = lib->find(json_string_value(json_object_get(rootJ, "bankName")));
+        if (named >= 0) s.bank = named;
+        ui.setLibrary(lib);
+        pendingLibrary.store(lib);
+        const cvspeak::Bank* bank = &ui.bank();
+
         if (const char* m = json_string_value(json_object_get(rootJ, "mode"))) {
             static const char* const kModeKeys[] = {"word", "phrase", "scan", "turing"};
             s.mode = cvspeak::Mode::Word;
@@ -479,20 +501,23 @@ struct CVSpeakWidget : ModuleWidget {
 
         menu->addChild(new MenuSeparator);
         menu->addChild(createMenuLabel(module->bankPath.empty()
-                                           ? "Word bank: built-in"
-                                           : "Word bank: " + system::getFilename(module->bankPath)));
+                                           ? "Word banks: built-in"
+                                           : "Word banks: " + system::getFilename(module->bankPath)));
+        menu->addChild(createMenuLabel(string::f("Bank %d of %d: %s (choose in the display's BANK menu)",
+                                                 module->ui.settings().bank + 1, module->ui.library().count(),
+                                                 module->ui.bank().name())));
         if (!module->bankError.empty()) menu->addChild(createMenuLabel("Not loaded: " + module->bankError));
-        menu->addChild(createMenuItem("Load word bank...", "", [=]() {
+        menu->addChild(createMenuItem("Load word banks...", "", [=]() {
             const std::string dir = module->bankPath.empty() ? "" : system::getDirectory(module->bankPath);
             osdialog_filters* filters = osdialog_filters_parse("CVSpeak word bank:cvbank");
             char* path = osdialog_file(OSDIALOG_OPEN, dir.empty() ? nullptr : dir.c_str(), nullptr, filters);
             osdialog_filters_free(filters);
             if (!path) return;
-            module->useBank(path);
+            module->useBankFile(path);
             std::free(path);
         }));
         if (!module->bankPath.empty())
-            menu->addChild(createMenuItem("Use built-in words", "", [=]() { module->useBank(""); }));
+            menu->addChild(createMenuItem("Use built-in words only", "", [=]() { module->useBankFile(""); }));
     }
 };
 

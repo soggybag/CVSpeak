@@ -1,0 +1,57 @@
+# NUMBERS STATION. Digits at 0 V (so a sequencer or TURING mode reads out
+# five-digit groups), call words at 10-11, the NATO alphabet from 1 V.
+zero
+one
+two
+three
+four
+five
+six
+seven
+eight
+nine
+attention
+repeat
+
+# 1 V: NATO alphabet
+alfa = alpha
+bravo
+charlie
+delta
+echo
+foxtrot
+golf
+hotel
+india
+juliett = juliet
+kilo = key low
+lima = lee mah
+mike
+november
+oscar
+papa = pah pah
+quebec = keh beck
+romeo
+sierra
+tango
+uniform
+victor
+whiskey
+xray = ex ray
+yankee
+zulu
+
+# then: station words
+achtung = ahk tung
+ready
+group
+groups
+message
+begins
+end
+of
+out
+station
+calling
+copy
+break

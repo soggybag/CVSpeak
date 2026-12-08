@@ -80,7 +80,13 @@ Two RC poles at about 16 kHz smooth the DAC's steps (it has no reconstruction fi
 4. **Encoder** scrolls one word per click. If it skips or doubles, change `kStepsPerDetent`. If it runs backwards, change `kEncoderDirection` (both in `src/controls.cpp`).
 5. **SPEAK** says the word at the codec output (the MCP4725 filter on the breadboard). TRIG on GP8 does the same.
 6. **Load:** the printed core 1 load at the defaults. For the worst case (Formant +1.5 octaves), build with `make firmware-breadboard LOADTEST=1` and read the load while it speaks; or wait for the dev board and turn the knob plus CV. The budget is under about 70 %.
-7. **Word bank:** the serial line ends with `bank: built-in (51 words, 13 phrases, flash not a bank)` on a fresh Pico. Then run `make bank`, hold BOOTSEL, plug in and drag `build/builtin-bank.uf2` onto the RP2350 drive. After the reboot it should say `bank: flash (51 words, 13 phrases)` and speak exactly as before. Then drag the firmware UF2 on again: the bank must survive. **Unverified:** the bank UF2 uses the ABSOLUTE family (0xe48bff57) so the boot ROM writes it at 0x10100000 without treating it as a program. If the drive ignores it, try the DATA family (0xe48bff58) in `tools/bank_tool.cpp`, or write it with `picotool load -o 0x10100000 build/builtin.cvbank`.
+7. **Word banks:** on a fresh Pico, the serial line ends with `bank 1/1 BUILT-IN (51 words, 13 phrases); flash: 0 banks (not a bank)`. Then:
+   - Run `make banks SAY="Reed (English (US))"`.
+   - Hold BOOTSEL, plug in, and drag `build/cvspeak-banks.uf2` onto the RP2350 drive.
+   - After the reboot it should say `flash: 5 banks`, and the BANK menu should list CORE … SPEECHES, then BUILT-IN.
+   - Drag the firmware UF2 on again: the banks must survive.
+
+   **Unverified:** the bank UF2 uses the ABSOLUTE family (0xe48bff57) so the boot ROM writes it at 0x10100000 without treating it as a program. If the drive ignores it, try the DATA family (0xe48bff58) in `tools/bank_tool.cpp`, or write it with `picotool load -o 0x10100000 build/cvspeak-banks.cvbank`.
 8. **Carrier In:** the dev board's detect circuit enables it. On the breadboard, set `carrierPatched = true` in `controls::Readings` to try it.
 
 ## Files
