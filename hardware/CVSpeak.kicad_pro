@@ -521,6 +521,25 @@
         "line_style": 0,
         "microvia_diameter": 0.3,
         "microvia_drill": 0.1,
+        "name": "Fine",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 1,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.15,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.2,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
         "name": "Power",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
         "priority": 0,
@@ -544,14 +563,6 @@
       },
       {
         "netclass": "Power",
-        "pattern": "+3.3VA"
-      },
-      {
-        "netclass": "Power",
-        "pattern": "+3V3"
-      },
-      {
-        "netclass": "Power",
         "pattern": "+5V"
       },
       {
@@ -560,7 +571,7 @@
       },
       {
         "netclass": "Power",
-        "pattern": "GND"
+        "pattern": "/VSYS"
       },
       {
         "netclass": "Power",
@@ -569,6 +580,54 @@
       {
         "netclass": "Power",
         "pattern": "Net-(D2-A)"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "/CODEC_ASDOUT"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "/CODEC_BCLK"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "/CODEC_DSDIN"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "/CODEC_IN_L"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "/CODEC_LRCK"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "/CODEC_MCLK"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "/CODEC_OUT_L"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "/I2C_SCL"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "/I2C_SDA"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "Net-(U2-ADCVREF)"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "Net-(U2-VMID)"
+      },
+      {
+        "netclass": "Fine",
+        "pattern": "Net-(U2-VREF)"
       }
     ]
   },

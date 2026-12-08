@@ -22,7 +22,7 @@ Blocks
   CV IN    SEL, SPEED, FORM, BEND: Palimpsest v0.2 stage, Vout = 1.16 x CV_BIAS - 0.16 x Vin, +-10 V -> 3.24..0.04 V.
            V/OCT: 0.1 % (100k in, 33k feedback, x-0.33), VOCT_BIAS = 3V3A x 12k / 32k = 1.24 V, so 0 V -> 1.65 V,
            +-5 V -> 3.3..0 V. Own ADC pin (GP26). 1k + BAT54S clamp on every stage.
-  GATES    TRIG, RESET: MMBT3904 inverter, 100k series / 100k to ground (threshold ~1.2 V), 1N4148W clamp, 10k pull-up.
+  GATES    TRIG, RESET: MMBT3904 inverter, 100k series / 33k to ground (threshold ~2.4 V, as Palimpsest), 1N4148W clamp, 10k pull-up.
   EOW      GP10 -> non-inverting x2.8 (18k / 10k) -> 0 / 9.2 V -> 1k. 100k pull-down: 0 V while the Pico boots.
   UI       Two 74HC4051 on 3V3A share MUX_S0-2. A: 6 pots, BACK, encoder push. B: 4 CVs, SPEAK, Carrier detect,
            2 spares (100k to ground, test pads). Buttons: 10k pull-up to 3V3A, press = 0 V.
@@ -45,8 +45,8 @@ FJACK = 'Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles'
 FPOT = 'Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical'
 FBTN = 'CVSpeak:SW_Push_Round_D12mm_P5.00mm_DAIER_TSL-A064'
 # LCSC numbers: from Palimpsest (2026-11-04) unless marked NEW. NEW ones are to check on lcsc.com before the order.
-LR = {'1k': 'C17513', '4k7': 'C17673', '10k': 'C17414', '12k': 'C17444', '16k': 'C17490', '18k': 'C17506',
-      '20k': 'C4328', '100k': 'C149504',
+LR = {'10R': 'C17415', '1k': 'C17513', '4k7': 'C17673', '10k': 'C17414', '12k': 'C17444', '16k': 'C17490', '18k': 'C17506',
+      '20k': 'C4328', '33k': 'C17633', '100k': 'C149504',
       '100k 0.1%': 'C122537',    # YAGEO RT0805BRD07100KL, thin film 25 ppm
       '33k 0.1%': 'C2849182',    # RESI PTFR0805B33K0P9, thin film 25 ppm
       '68k': 'C17801',           # NEW
@@ -170,8 +170,10 @@ s.part(d, 'Diode', '1N5819WS', '1N5819WS', g(14), VY, 180, fp='Diode_SMD:D_SOD-3
 W((g(10), VY), P(d, '2')); W(P(d, '1'), (g(20), VY)); lab('VSYS', (g(20), VY)); pw('PWR_FLAG', (g(18), VY))
 # 3V3A LDO
 LX, LY = g(44), g(32)
-s.part('U9', 'Regulator_Linear', 'LP5907MFX-3.3', 'LP5907MFX-3.3', LX, LY, 0, fp='Package_TO_SOT_SMD:SOT-23-5',
-       desc='3V3A low-noise LDO, 250 mA, 6.5 uVrms (LCSC: check stock)', text=((LX, LY - 8.89), (LX, LY - 6.35), None))
+# TPS7A2033PDBVR (TI, 300 mA, 7 uVrms): same SOT-23-5 pinout as the LP5907 symbol used here
+# (1 IN, 2 GND, 3 EN, 4 NC, 5 OUT). The LP5907MFX-3.3 (C80670) had 0 stock at LCSC on 2026-11-30.
+s.part('U9', 'Regulator_Linear', 'LP5907MFX-3.3', 'TPS7A2033PDBVR', LX, LY, 0, fp='Package_TO_SOT_SMD:SOT-23-5', lcsc='C2862740',
+       desc='3V3A low-noise LDO, TI TPS7A2033PDBVR, 300 mA, 7 uVrms', text=((LX, LY - 8.89), (LX, LY - 6.35), None))
 pin_in, pin_en = P('U9', '1'), P('U9', '3')
 xi = pin_in[0] - 5.08
 W(pin_in, (xi, pin_in[1])); W(pin_en, (xi, pin_en[1])); W((xi, pin_in[1]), (xi, pin_en[1]))
@@ -205,7 +207,7 @@ CX, CY = g(178), g(30)
 s.box('CODEC U2: ES8388, I2C 0x10, master, 48 kHz from 12 MHz MCLK', g(146), g(8), g(212), g(56))
 ic('U2', 'Audio', 'ES8388', 'ES8388', CX, CY, fp='Package_DFN_QFN:QFN-28-1EP_4x4mm_P0.45mm_EP2.6x2.6mm', lcsc='C365736',
    desc='Everest ES8388 stereo codec', text=((CX + 5.08, CY - 25.4), (CX + 5.08, CY + 25.4), None))
-CODEC = {'1': 'CODEC_MCLK', '5': 'I2S_BCLK', '6': 'I2S_DOUT', '7': 'I2S_LRCK', '8': 'I2S_DIN', '26': 'GND',
+CODEC = {'1': 'CODEC_MCLK', '5': 'CODEC_BCLK', '6': 'CODEC_DSDIN', '7': 'CODEC_LRCK', '8': 'CODEC_ASDOUT', '26': 'GND',
          '27': 'I2C_SDA', '28': 'I2C_SCL', '9': None, '25': None, '11': None, '14': None, '15': None,
          '21': None, '22': None, '23': None, '12': 'CODEC_OUT_L', '24': 'CODEC_IN_L',
 }
@@ -218,12 +220,24 @@ for k, n in enumerate(('20', '19', '10')):
     Cv('100n', xa - 5.08, p[1] + 3.81, 'l', d='codec reference decoupling'); pw('GND', (xa - 5.08, p[1] + 7.62))
 s.text('VMID / ADCVREF / VREF', P('U2', '10')[0] - 45.72, P('U2', '20')[1] + 13.97)
 # supplies, top pins: DVDD 2 + PVDD 3 on 3V3 (left), AVDD 17 + HPVDD 16 on 3V3A (right)
-for a, b_, rail, dx_ in (('2', '3', '+3V3', -5.08), ('16', '17', '+3.3VA', 5.08)):
+for a, b_, rail, dx_ in (('2', '3', '+3V3', -5.08),):
     pa, pb = P('U2', a), P('U2', b_)
     y_ = pa[1] - 2.54
     W(pa, (pa[0], y_)); W(pb, (pb[0], y_)); W((pa[0], y_), (pb[0], y_))
     end = pa if pa[0] * dx_ > pb[0] * dx_ else pb
     W((end[0], y_), (end[0] + dx_, y_)); pw(rail, (end[0] + dx_, y_))
+pa = P('U2', '17'); W(pa, (pa[0], pa[1] - 5.08)); pw('+3.3VA', (pa[0], pa[1] - 5.08))  # AVDD
+term('U2', '16', 'HPVDD')  # HPVDD: 3V3A through 10R (ES8388 user guide, shared supply)
+rh = Rh('10R', g(186), g(16), 't', d='HPVDD feed from 3V3A (ES8388 user guide: 10R when AVDD and HPVDD share a supply)')
+W(P(rh, '1'), (P(rh, '1')[0] - 2.54, g(16))); pw('+3.3VA', (P(rh, '1')[0] - 2.54, g(16)))
+W(P(rh, '2'), (P(rh, '2')[0] + 2.54, g(16))); lab('HPVDD', (P(rh, '2')[0] + 2.54, g(16))); pw('PWR_FLAG', (P(rh, '2')[0] + 2.54, g(16)))
+# I2S series resistors (ES8388 user guide: 33R on each I2S line); also cut / probe points
+for k, (pico, codec) in enumerate((('I2S_BCLK', 'CODEC_BCLK'), ('I2S_LRCK', 'CODEC_LRCK'),
+                                   ('I2S_DOUT', 'CODEC_DSDIN'), ('I2S_DIN', 'CODEC_ASDOUT'))):
+    y = g(12) + k * g(3)
+    r_ = Rh('33R', g(160), y, 't', d='I2S series (ES8388 user guide)')
+    W((P(r_, '1')[0] - 2.54, y), P(r_, '1')); lab(pico, (P(r_, '1')[0] - 2.54, y), 'l')
+    W(P(r_, '2'), (P(r_, '2')[0] + 2.54, y)); lab(codec, (P(r_, '2')[0] + 2.54, y))
 # grounds, bottom pins: DGND 4, AGND 18, HPGND 13, EPAD 29 tied under the chip
 gp = [P('U2', n) for n in ('4', '18', '13', '29')]
 yg = gp[0][1] + 2.54
@@ -241,9 +255,9 @@ for i, net in enumerate(('I2C_SDA', 'I2C_SCL')):
     W((x, g(21)), (x, g(22))); lab(net, (x, g(22)), 'l' if i == 0 else 'r')
 # codec supply decoupling: one 10u + one 100n per supply pin, placed at the pins on the board
 for row, y in enumerate((g(30), g(40))):
-    for k, rail in enumerate(('+3V3', '+3V3', '+3.3VA', '+3.3VA')):
+    for k, rail in enumerate(('+3V3', '+3V3', '+3.3VA', 'HPVDD')):
         x = g(198) + k * g(3)
-        pw(rail, (x, y)); Cv('10u' if row == 0 else '100n', x, y + 3.81, 'r', d='codec supply decoupling'); pw('GND', (x, y + 7.62))
+        (lab(rail, (x, y)) if rail == 'HPVDD' else pw(rail, (x, y))); Cv('10u' if row == 0 else '100n', x, y + 3.81, 'r', d='codec supply decoupling'); pw('GND', (x, y + 7.62))
 s.text('DVDD PVDD AVDD HPVDD:\none 10u + one 100n per pin', g(197), g(50))
 
 # ---------------------------------------------------------------- AUDIO
@@ -315,7 +329,7 @@ for k, (jr, jl, net, u, unit) in enumerate(CV):
     pw('GND', P(d, '1'), 'up'); pw('+3.3VA', P(d, '2'))
 
 # ---------------------------------------------------------------- GATES + EOW
-s.box('GATES: NPN inverters (threshold ~1.2 V); EOW: x2.8 trigger, 0 / 9.2 V', g(86), g(60), g(150), g(124))
+s.box('GATES: NPN inverters (threshold ~2.4 V); EOW: x2.8 trigger, 0 / 9.2 V', g(86), g(60), g(150), g(124))
 for k, (jr, jl, net) in enumerate((('J1', 'TRIG', 'GATE_TRIG'), ('J2', 'RESET', 'GATE_RESET'))):
     X, Y = g(124), g(72) + k * g(17)
     q = nx('Q')
@@ -326,7 +340,7 @@ for k, (jr, jl, net) in enumerate((('J1', 'TRIG', 'GATE_TRIG'), ('J2', 'RESET', 
     W(P(jr, 'T'), P(rb, '1')); W(P(rb, '2'), P(q, '1'))
     s.noconnect(P(jr, 'TN'))
     p = P(jr, 'S'); W(p, (p[0] + 2.54, p[1])); pw('GND', (p[0] + 2.54, p[1]))
-    rp = Rv('100k', X - 10.16, Y + 6.35, 'l', d='gate divider: threshold ~1.2 V'); W((X - 10.16, Y), P(rp, '1')); pw('GND', P(rp, '2'))
+    rp = Rv('33k', X - 10.16, Y + 6.35, 'l', d='gate divider: threshold ~2.4 V (Vbe x 133k / 33k; 2.4 V measured on Palimpsest)'); W((X - 10.16, Y), P(rp, '1')); pw('GND', P(rp, '2'))
     dd = nx('D')
     s.part(dd, 'Device', 'D', '1N4148W', X - 5.08, Y + 6.35, 270, fp='Diode_SMD:D_SOD-123', lcsc='C81598', desc='negative base clamp', text='r')
     W((X - 5.08, Y), P(dd, '1')); pw('GND', P(dd, '2'))
@@ -444,13 +458,13 @@ for k, (u, sym, unit, vp, vn) in enumerate((('U3', 'TL074', 5, '4', '11'), ('U4'
     W((b[0], b[1] + 5.08), (b[0] - 5.08, b[1] + 5.08)); Cv('100n', b[0] - 5.08, b[1] + 8.89, 'l'); pw('GND', (b[0] - 5.08, b[1] + 12.7))
 
 # ---------------------------------------------------------------- TEST POINTS
-s.box('TEST POINTS (back of the board): rails, ADC pins, codec, I2S, clocks, gates, spares', g(4), g(128), g(130), g(156))
+s.box('TEST POINTS (back of the board): rails, ADC pins, codec audio, gates, spares. The I2S / MCLK / I2C nets end on '
+      'Pico pins: probe them at the socket joints (TPs dropped 2026-11-30 to free the codec corner)', g(4), g(128), g(130), g(156))
 TPS = [['+12V', '-12V', '+5V', '+3V3', '+3.3VA', 'VSYS'],
        ['GND', 'GND', 'CV_BIAS', 'VOCT_BIAS', 'ADC_VOCT', 'ADC_MUX_A'],
-       ['ADC_MUX_B', 'CODEC_IN_L', 'CODEC_OUT_L', 'CODEC_MCLK', 'I2S_BCLK', 'I2S_LRCK'],
-       ['I2S_DOUT', 'I2S_DIN', 'I2C_SDA', 'I2C_SCL', 'GATE_TRIG', 'GATE_RESET'],
-       ['EOW_GPIO', 'CARRIER_DET', 'RUN', 'SPARE_15', 'SPARE_20', 'SPARE_22'],
-       ['MUX_B6', 'MUX_B7']]
+       ['ADC_MUX_B', 'CODEC_IN_L', 'CODEC_OUT_L', 'GATE_TRIG', 'GATE_RESET', 'EOW_GPIO'],
+       ['CARRIER_DET', 'RUN', 'SPARE_15', 'SPARE_20', 'SPARE_22', 'MUX_B6'],
+       ['MUX_B7']]
 for c, col in enumerate(TPS):
     for r, net in enumerate(col):
         x, y = g(16) + c * g(19), g(133) + r * g(3)
@@ -464,10 +478,10 @@ for c, col in enumerate(TPS):
 
 # ---------------------------------------------------------------- NOTES
 s.text('OPEN (v0.0)\n'
-       '- ES8388 reference caps: 10u + 100n each on VREF / ADCVREF / VMID. Check against the datasheet figure.\n'
-       '- LP5907MFX-3.3: LCSC part and stock to check (or another low-noise 3.3 V LDO in SOT-23-5).\n'
-       '- OLED module: measure the outline, header and active area; then draw CVSpeak:OLED_SH1106_1.3in_SPI_7pin.\n'
-       '- LCSC numbers marked NEW in build_sch.py: verify.\n'
+       '- ES8388 reference caps: 10u + 100n (user guide: 4.7u + 0.1u; larger is fine). HPVDD via 10R; 33R on I2S. Checked 2026-11-30.\n'
+       '- 3V3A LDO: TPS7A2033PDBVR (C2862740), same pinout as the LP5907 (out of stock). 2026-11-30.\n'
+       '- OLED footprint drawn from the measured module (2026-11-30).\n'
+       '- LCSC numbers marked NEW: checked on lcsc.com 2026-11-30 (C17801, C17514, C17634, C1710).\n'
        '- Layout: codec and audio op-amp away from the buck; one ground plane, codec AGND and DGND tied under the chip.',
        g(276), g(132), 1.5)
 

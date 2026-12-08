@@ -26,7 +26,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # ---- look -------------------------------------------------------------------
 
-W, H = 71.12, 128.5           # 14 HP
+W, H = 71.12, 128.5           # 14 HP on the VCV grid (14 x 5.08)
+# The metal panel follows Doepfer: 14 HP = 70.8 mm wide (a little under 14 x 5.08 so
+# neighbours don't bind), mounting holes D3.2 at x 7.5 and 7.5 + 11 x 5.08 = 63.38,
+# 3.0 mm from the top and bottom edges. Use these for the KiCad front panel.
+HW_PANEL_W = 70.8
+HW_HOLES_X = (7.5, 7.5 + 11 * 5.08)
+HW_HOLES_Y = (3.0, H - 3.0)
 RED = "#c4312a"                # solder mask
 WHITE = "#f3efe4"              # silkscreen
 GLASS = "#06090b"              # display window (VCV draws it; shown here for the preview)
@@ -35,10 +41,12 @@ TITLE_PX = 0.62
 
 # ---- layout (mm) --------------------------------------------------------------
 
-DISPLAY = (26.95, 21.0)        # left; the encoder column is to its right        # centre of the OLED's active area
+DISPLAY = (26.95, 25.5)        # centre of the OLED's lit area; the encoder column is to its right.
+# y 25.5 (was 21.0, 2026-11-30): the real module (Hardware Decisions) then spans y ~10.4-43.9,
+# clear of the rail zone, with its header on the main PCB.
 # Active area of a 1.3" 128x64 OLED and the VCV view's enlargement. The VCV
 # display widget draws its own glass 1.5 mm around this.
-OLED = (29.42, 14.71)
+OLED = (29.44, 14.72)  # measured with the frame test, 2026-11-30
 VCV_DISPLAY_SCALE = 1.5
 
 # Component kinds: visual radius (mm) and the label's gap above the body.
@@ -57,30 +65,34 @@ KX = [14.0, 35.56, 57.12]      # knob columns
 
 ITEMS = [
     # kind, C++ name, x, y, label
-    ("encoder", "Encoder", 61.3, 17.5, "SELECT"),
-    ("button", "Back", 61.3, 33.0, "BACK"),
-    ("light", "Speaking", 66.6, 33.0, ""),
-    ("knob", "Pitch", KX[0], 50.0, "PITCH"),
-    ("knob", "Speed", KX[1], 50.0, "SPEED"),
-    ("knob", "Formant", KX[2], 50.0, "FORMANT"),
-    ("knob", "Bend", KX[0], 68.0, "BEND"),
-    ("knob", "Blend", KX[1], 68.0, "BLEND"),
-    ("knob", "Intonation", KX[2], 68.0, "INTONE"),
-    ("in", "Trig", JX[0], 90.0, "TRIG"),
-    ("in", "Reset", JX[1], 90.0, "RESET"),
-    ("in", "Voct", JX[2], 90.0, "V/OCT"),
-    ("in", "Select", JX[3], 90.0, "SEL"),
-    ("in", "Speed", JX[0], 101.3, "SPEED"),
-    ("in", "Formant", JX[1], 101.3, "FORM"),
-    ("in", "Bend", JX[2], 101.3, "BEND"),
-    ("in", "Carrier", JX[3], 101.3, "CARRIER"),
-    ("button", "Speak", JX[0], 113.2, "SPEAK"),
-    ("out", "Eow", JX[2], 113.2, "EOW"),
-    ("out", "Audio", JX[3], 113.2, "OUT"),
+    # Rows moved 2026-11-30 to fit the hardware: everything on the board stays between y 10.5 and 118
+    # (the rail zones), the encoder's top pins clear the board edge, and the jack rows are 13.5 apart
+    # (a jack's sleeve pin sits 6.48 above its hole, so 11.3 put it on the T pin of the jack above).
+    # BACK is a 12 mm DAIER button, so the light moved left of it.
+    ("encoder", "Encoder", 62.0, 19.5, "SELECT"),
+    ("button", "Back", 62.0, 35.0, "BACK"),
+    ("light", "Speaking", 53.2, 35.0, ""),
+    ("knob", "Pitch", KX[0], 49.5, "PITCH"),
+    ("knob", "Speed", KX[1], 49.5, "SPEED"),
+    ("knob", "Formant", KX[2], 49.5, "FORMANT"),
+    ("knob", "Bend", KX[0], 66.5, "BEND"),
+    ("knob", "Blend", KX[1], 66.5, "BLEND"),
+    ("knob", "Intonation", KX[2], 66.5, "INTONE"),
+    ("in", "Trig", JX[0], 84.5, "TRIG"),
+    ("in", "Reset", JX[1], 84.5, "RESET"),
+    ("in", "Voct", JX[2], 84.5, "V/OCT"),
+    ("in", "Select", JX[3], 84.5, "SEL"),
+    ("in", "Speed", JX[0], 98.0, "SPEED"),
+    ("in", "Formant", JX[1], 98.0, "FORM"),
+    ("in", "Bend", JX[2], 98.0, "BEND"),
+    ("in", "Carrier", JX[3], 98.0, "CARRIER"),
+    ("button", "Speak", JX[0], 111.5, "SPEAK"),
+    ("out", "Eow", JX[2], 111.5, "EOW"),
+    ("out", "Audio", JX[3], 111.5, "OUT"),
 ]
 
 # Filled white box behind the outputs (red labels inside it).
-OUT_BOX = (35.6, 105.8, 68.6 - 35.6, 118.6 - 105.8)
+OUT_BOX = (35.6, 104.1, 68.6 - 35.6, 116.9 - 104.1)
 
 # ---- pixel font ---------------------------------------------------------------
 

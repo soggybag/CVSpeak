@@ -79,7 +79,7 @@ Two RC poles at about 16 kHz smooth the DAC's steps (it has no reconstruction fi
 3. **OLED** shows the Word screen. If it's mirrored or upside down, flip `0xA1` / `0xC8` in `src/oled.cpp`. If it's shifted by two pixels, change `kColumnOffset`.
 4. **Encoder** scrolls one word per click. If it skips or doubles, change `kStepsPerDetent`. If it runs backwards, change `kEncoderDirection` (both in `src/controls.cpp`).
 5. **SPEAK** says the word at the codec output (the MCP4725 filter on the breadboard). TRIG on GP8 does the same.
-6. **Load:** the printed core 1 load at the defaults. For the worst case (Formant +1.5 octaves), set `formant` to 1.0 in `controls::Readings` and add 2.5 V to `formantCv`; or wait for the dev board and turn the knob plus CV. The budget is under about 70 %.
+6. **Load:** the printed core 1 load at the defaults. For the worst case (Formant +1.5 octaves), build with `make firmware-breadboard LOADTEST=1` and read the load while it speaks; or wait for the dev board and turn the knob plus CV. The budget is under about 70 %.
 7. **Carrier In:** the dev board's detect circuit enables it. On the breadboard, set `carrierPatched = true` in `controls::Readings` to try it.
 
 ## Files

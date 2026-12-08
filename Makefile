@@ -19,6 +19,8 @@
 #   make firmware      build build/firmware/cvspeak.uf2
 #   make firmware-breadboard  same for a bare Pico 2 + MCP4725 (build/firmware-breadboard/cvspeak.uf2)
 #   add SSD1306=1 to either for a 0.96in SSD1306 OLED instead of the 1.3in SH1106
+#   add OLEDFRAME=1 to firmware-breadboard to show only a frame on the OLED's edge pixels
+#   add LOADTEST=1 to firmware-breadboard to hold FORMANT at +1.5 oct (worst-case load)
 #
 # Hardware (KiCad 10, kicad-cli):
 #   make schematic     regenerate hardware/CVSpeak.kicad_sch from hardware/scripts/build_sch.py, then run ERC
@@ -122,7 +124,7 @@ firmware:
 	cmake --build build/firmware -j8
 
 firmware-breadboard:
-	cmake -S firmware -B build/firmware-breadboard -DPICO_SDK_PATH=$(CURDIR)/sdk/pico-sdk -DCVSPEAK_BREADBOARD=ON $(OLED_FLAG) $(DAC_FLAGS) $(RAM_FLAG)
+	cmake -S firmware -B build/firmware-breadboard -DPICO_SDK_PATH=$(CURDIR)/sdk/pico-sdk -DCVSPEAK_BREADBOARD=ON $(OLED_FLAG) $(DAC_FLAGS) $(RAM_FLAG) -DCVSPEAK_LOADTEST=$(if $(filter 1,$(LOADTEST)),ON,OFF) -DCVSPEAK_OLED_FRAME=$(if $(filter 1,$(OLEDFRAME)),ON,OFF)
 	cmake --build build/firmware-breadboard -j8
 
 panel:

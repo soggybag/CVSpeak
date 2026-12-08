@@ -10,7 +10,7 @@ Decisions made with Mitchell for the first board (dev board v0). The VCV plugin 
 | MCU | **Raspberry Pi Pico 2 module** (RP2350A) on female headers for v0. This keeps USB and BOOTSEL reachable and avoids the riskiest SMD work. Chip-down RP2350 is for v1, to cut cost. |
 | Codec | **ES8388** (Everest, QFN-28 4×4, LCSC C365736, Extended part, about $1.10, around 15k in stock on 2026-11-07; 2026-11-25: 33,977 at LCSC ($1.12 each), 34,846 in the JLC assembly library, Extended, MSL 3). One chip covers Carrier In and the audio out. PCM3060 was the alternative: better known in Eurorack (Daisy Seed 1.2), but $3–5 with only a few hundred in stock. |
 | Codec clock | **USB mode: MCLK = 12 MHz, Fs = MCLK/250 = 48 kHz.** The Pico 2's 12 MHz crystal is brought out on GPIO21 (GPOUT0), so the clock is exact and needs no extra parts. The ES8388 is the **I2S master** (it makes BCLK and LRCK from MCLK); the RP2350 receives and sends data with PIO. |
-| Levels | Doepfer A-100 levels, as on Palimpsest: CV inputs ±10 V at 100k, gates trigger at about 1.2 V, outputs through 1k. V/OCT is the exception (see below). |
+| Levels | Doepfer A-100 levels, as on Palimpsest: CV inputs ±10 V at 100k, gates trigger at about 2.4 V (changed from 1.2 V on 2026-11-30), outputs through 1k. V/OCT is the exception (see below). |
 | Pots | 6 × Alpha RD901F 9 mm, linear: PITCH, SPEED, FORMANT, BEND, BLEND, INTONE. |
 | Display | 1.3" 128×64 OLED, **SH1106, SPI 7-pin module**. A new footprint: measure a real module (outline, header position, active area) before placing. |
 | Encoder | EC11 type, with push. |
@@ -45,7 +45,7 @@ Decisions made with Mitchell for the first board (dev board v0). The VCV plugin 
 |---|---|
 | CV inputs | TL074 inverting stage with a bias offset; BAT54S clamp to 0..3V3A. ±10 V → 3.3..0 V. This is Palimpsest's v0.2 stage. |
 | V/OCT | The same stage with ±5 V → 3.3..0 V and 0.1 % resistors. Direct to ADC0. |
-| Gates (TRIG, RESET) | MMBT3904 inverter: 100k series, 100k to ground (about 1.2 V threshold), 1N4148W base clamp, 10k pull-up to 3V3. Passes 1 kHz trains. Firmware applies RESET before TRIG in the same tick. |
+| Gates (TRIG, RESET) | MMBT3904 inverter: 100k series, 33k to ground (about 2.4 V threshold, as Palimpsest; was 100k / 1.2 V until 2026-11-30), 1N4148W base clamp, 10k pull-up to 3V3. Passes 1 kHz trains. Firmware applies RESET before TRIG in the same tick. |
 | EOW out | GPIO → ×2.8 non-inverting stage → 0 / 9.2 V, then 1k. Firmware makes a **5–10 ms** pulse (VCV uses 1 ms). |
 | Carrier insertion detect | The Carrier jack's switch lug (TN) has a 1M pull-up to 3V3A and 100n to ground, and goes to mux B X5. Unpatched, TN touches the tip, which sits at 0 V through the 100k input resistor, so it reads about 0.3 V. Patched, the plug lifts TN and it reads 3.3 V. Firmware threshold: 2.5 V. |
 | Pots and slow CVs | **Two 74HC4051** on 3V3A share one set of select lines (GP12–14). Mux A has the 6 pots plus BACK and encoder push. Mux B has 4 CVs plus SPEAK, Carrier detect and 2 spares. Buttons on mux channels read 0 or 3V3A through a pull-up; a 1 kHz scan is plenty for them. |
@@ -102,3 +102,100 @@ Anything we learn changes this file before the CVSpeak schematic is drawn.
 In parallel, firmware bring-up can start on a bare Pico 2 with an ES8388 breakout module, the 1.3" OLED and an encoder on a breadboard. That proves I2C setup, 12 MHz MCLK, I2S both ways, and the CPU budget at Formant +1.5 octaves, before the PCB is ordered.
 
 **ES8388 breakouts are hard to find (2026-11-07).** Plan: skip the breakout. The dev board puts the codec on the PCB with test points on I2C, I2S, MCLK and the codec's analog pins, and JLC assembles it. Until then the breadboard can still check the OLED, the encoder, the buttons and the CPU load. **2026-11-24:** without a codec, core 1 waited forever for I2S frames, so the load was never measured and nothing was heard. The breadboard build now uses an **MCP4725** I2C DAC instead (24 kHz on a 1 MHz bus, timer-paced): see `firmware/README.md`.
+
+## 2026-11-30: worst-case load passed (breadboard)
+
+`make firmware-breadboard LOADTEST=1` holds FORMANT at +1.5 octaves. While speaking, core 1 load was **19–21 %** (idle 12 %), with 0 drops and 0 NACKs; the voice was audibly high and thin, so the test build was the one running. The dev board's 48 kHz output adds only the per-sample output work: expect about 25 %, well under the 70 % budget. The CPU is not a reason to delay the PCB.
+
+## 2026-11-30: OLED module measurements (1.3" SH1106, 7-pin SPI), part 1
+
+| Item | mm |
+|---|---|
+| Module PCB | 35.74 wide × 33.5 high |
+| Glass | 34.59 × 22.99; 6.05 from the PCB's top edge, 4.46 from its bottom edge (6.05 + 22.99 + 4.46 = 33.5). Centred left–right: about 0.58 each side |
+| Header | the same type as Palimpsest's OLED; that module stood about 2.5 mm off the board and fitted under the panel on 9 mm pots and 3.5 mm jacks |
+
+Part 2 (same day):
+
+| Item | mm |
+|---|---|
+| Header | top edge, 7 pins at 2.54: pin 1 (GND) centre 10.2 from the left edge, pin 7 10.2 from the right (centred: 10.25 + 15.24 + 10.25 = 35.74) |
+| Mounting holes | Ø3.0, centres 2.5 from the left and right edges; top pair 3.5 from the top edge; bottom pair about 1.82 from the bottom edge (to be confirmed: centre or hole edge) |
+| Lit area | 29.44 wide (a full-width line in the demo), about 14 high by eye. 128 × 64 at 0.23 mm pitch = 29.44 × 14.72, so use 14.72 |
+
+Part 3 (same day):
+
+| Item | mm |
+|---|---|
+| Header row | pin centres 1.45 from the top edge |
+| Mounting holes (corrected) | Ø3.0. Top pair: hole edge 1.42 from the top edge → **centres 2.92** from the top. Bottom pair: hole edge 0.39 from the bottom edge → **centres 1.89** from the bottom (31.61 from the top). Centres 2.5 from the left and right edges. Hole spacing 30.74 × 28.69 |
+| Lit area, vertical | demo app: 2.0 from the glass top to the top lit row and 2.99 from the glass bottom to the bottom lit row. That spans 18.0, more than a 64-row panel can (14.72), so at least one figure isn't the edge row. **Re-measure with `build/cvspeak-oledframe.uf2`**, which lights only rows 0 / 63 and columns 0 / 127 |
+
+Part 4, lit area with the frame test (`OLEDFRAME=1`): glass top → row 0 1.74; glass bottom → row 63 6.38; glass left → column 0 2.59; glass right → column 127 2.47. Check: 1.74 + 14.72 + 6.38 = 22.84 (glass 22.99) and 2.59 + 29.44 + 2.47 = 34.50 (glass 34.59), so both agree within 0.15.
+
+**Lit area on the module** (origin = the module PCB's top-left corner, header at the top, seen from the display side): x 3.17–32.61, y 7.79–22.51. Centre (17.89, 15.15): on the module's centre line left–right, **1.6 mm above the module's centre** (16.75), toward the header.
+
+Footprint drawn: `CVSpeak.pretty/OLED_SH1106_1.3in_SPI_7pin.kicad_mod` (origin pin 1; module, glass, lit area and holes on F.Fab). Pin 1 → lit-area centre: (+7.635, +13.70).
+
+**Layout conflict found:** `tools/make_panel.py` puts the lit-area centre at y 21.0 from the panel top. The module's top edge then lands at y 5.85 and its header row at 7.3, inside the top ~10 mm rail zone and off the main PCB (which starts below the rail). The display has to move down about 4.5 mm (lit centre y ≥ ~25.5), which brings the module's bottom edge (y ~43.9) up against the first knob row's pot bodies (knobs at y 50). See the proposal in the conversation of 2026-11-30.
+
+## 2026-11-30: pre-PCB review (schematic v0.1 changes)
+
+**Panel:** the display moved down to lit-area centre y 25.5 (was 21.0) and the knob rows to y 51.5 / 69.5 (were 50 / 68), in `tools/make_panel.py`; the VCV panel follows. The module now spans about y 10.4–43.9, clear of the rail zone and the first row of pot bodies.
+
+**Parts:**
+- **3V3A LDO → TPS7A2033PDBVR** (TI, C2862740, 54,300 in stock, 300 mA, about 7 µVrms). The LP5907MFX-3.3/NOPB (C80670) had 0 stock at LCSC. Same SOT-23-5 pinout (1 IN, 2 GND, 3 EN, 4 NC, 5 OUT), and the same 1 µF in / out caps.
+- The "NEW" LCSC numbers check out on lcsc.com: C17801 68k, C17514 1M, C17634 33R (all UNI-ROYAL 0805 1 %), C1710 10n X7R 0805.
+
+**ES8388, checked against the user guide's application circuit (2011-06-17, page 5):**
+- Reference pins (VREF, ADCVREF, VMID): the guide uses 4.7 µF + 0.1 µF each. We keep 10 µF + 100 nF: more filtering, slightly slower start-up.
+- **HPVDD now comes from 3V3A through 10 Ω**, as the guide asks when AVDD and HPVDD share a supply. AVDD stays on 3V3A directly.
+- **33 Ω in series on all four I2S lines** (BCLK, LRCK, DSDIN, ASDOUT), as in the guide. They also serve as cut / probe points for the codec bring-up. MCLK already had 33 Ω.
+- CE to GND → I2C address 0x10 (7-bit; the guide's 0x20 is the 8-bit form), which matches the firmware.
+- Not taken from the guide: 1k I2C pull-ups with 330 Ω + 2.2 nF on the clock (we keep 4k7, proven at 400 kHz on Palimpsest), and 30 pF on the I2S lines.
+
+**Lessons from Palimpsest v0.2, for the layout and the pre-fab check:**
+1. **Pico 2 footprint orientation.** It sits on the back on female headers, the setup where Palimpsest's Seed footprint came out mirrored. Before the fab files: compare the placed footprint's pin numbers with the Pico 2 pinout (pin 1 GP0 at the USB end), and lay the real Pico on a 1:1 print.
+2. **Pot direction from the netlist** (all six: CW = more). The schematic has pin 3 on 3V3A; confirm on the placed footprints.
+3. **Encoder direction:** Palimpsest's turned out B-leads-A clockwise. Check on the bench and set `kEncoderDirection`.
+4. **Edge clearance:** no power trace within about 1 mm of the board edge.
+5. **Gate threshold:** Palimpsest measured 2.4 V on 100k / 33k. CVSpeak now uses the same divider (see the Doepfer review below).
+6. **Joints under the OLED:** the module stands about 2.5 mm off the board; trim through-hole joints under it flush.
+7. If the OLED module is the two-colour type, keep text off rows 15–16 (Palimpsest's had a 16-row yellow band).
+
+ERC clean after these changes.
+
+## 2026-11-30: Doepfer A-100 review
+
+Checked against the house standard (Doepfer A-100 levels, via hardwarebook.info). Matches: the 10-pin power header with the red stripe at −12 V and series Schottkys; 100k inputs; 1k outputs; audio out 9.6 Vpp AC coupled; Carrier In clips at about 14 Vpp; CV inputs ±10 V and survive ±12 V; EOW 0 / 9.2 V with a boot pull-down; panel height 128.5.
+
+| Deviation | Decision (Mitchell) |
+|---|---|
+| Gate threshold about 1.2 V (Doepfer: "above about +3 V" is high) | **Changed to about 2.4 V:** 100k series / 33k to ground (C17633), the Palimpsest divider |
+| V/OCT ±5 V (Doepfer pitch: 0 to +10 V) | **Kept ±5 V** for ADC resolution (about 34 codes per semitone). Notes above +5 V clip |
+| Panel width 71.12 (14 × 5.08) in `make_panel.py` | The VCV panel keeps 71.12. **The metal panel uses Doepfer's 70.8 mm**, holes Ø3.2 at x 7.5 and 63.38, 3.0 from the top and bottom (`HW_PANEL_W`, `HW_HOLES_X/Y` in `make_panel.py`) |
+| EOW pulse 5–10 ms (Doepfer trigger about 1 ms) | Kept: still a valid trigger, and slow-scanning modules won't miss it |
+
+## 2026-12-01: board v0.1 routed, fab files
+
+Routed with Freerouting 2.6, then finished by hand (D9 / R35, V/OCT, R27, BCLK, R24, the ADCVREF caps). DRC: 0 unconnected, no copper errors. `scripts/make_fab.py` writes `production/` (gerbers + zip, BOM, CPL, hand-solder list); it stops on any DRC error beyond the accepted ones below, or on a schematic mismatch.
+
+**Accepted DRC errors** (counted in `make_fab.py`; mark them as exclusions in KiCad's DRC window if you like):
+- **6 × courtyards_overlap**, jack rows 13.5 mm apart: only the sleeve-tab courtyards touch; the jack bodies clear by about 1 mm.
+- **34 × pth_inside_courtyard**: the OLED module stands on its header over the Pico socket rows.
+- Warnings: U1 doesn't match the library (the socketed-Pico edit: keepout off, courtyard on the sockets only); DS1's outline runs 0.45 mm past the top edge (the module overhangs on purpose).
+
+**Layout choices:**
+- **U1 = Raspberry Pi Pico 2, non-W.** The footprint's antenna keepout is disabled: it only matters for the W. A Pico 2 W still works, but its Wi-Fi antenna is detuned by the board.
+- ES8388 ground pad: 4 vias to the In1 GND plane. ADCVREF (C14 10u, C15 100n) is fed through 3 vias, since pin 19 is boxed in by the +3.3VA and VMID tracks.
+- The digital codec test points were dropped for room: probe I2S / I2C / MCLK at the Pico socket joints.
+- Pre-fab checks done: Pico pin 1 (GP0) at the USB end and on the correct side seen from the back (pins 3/38 GND, 36 3V3, 39 VSYS); no power trace within 1.2 mm of the edge; pots CW = more (pin 1 GND, pin 3 3V3A).
+
+## 2026-12-01: front panel v0.1
+
+`scripts/build_panel.py` (from `hardware/`) writes `Front-Panel/Front-Panel.kicad_pcb` and `Front-Panel/production/Front-Panel.zip`. Order as 1.6 mm FR4, **red** solder mask, **white** silkscreen, no copper.
+- Artwork: the CVSPEAK logo in the 5×7 pixel font; labels and footer in **bold Helvetica Neue 1.6 mm** (as on Palimpsest; bold because thin TrueType strokes fail JLC's 0.15 mm minimum); the white OUT box with red knocked-out labels. Positions come from the same `tools/make_panel.py` numbers the main board is placed from. Every hole lines up with its part on the main board (checked by the script: 0.000 mm).
+- Holes: jacks 6.2, pots and encoder 7.5, buttons 9.6 (9 mm cap), LED 3.2. Rail slots 3.2 × 5.2 centred on Doepfer's hole positions.
+- OLED window = lit area + 0.5 mm all round (30.44 × 15.72), with a silk frame 1.2 mm outside it. The VCV panel's frame is larger because VCV draws the display at 1.5×.
+- Labels sit clear of 13 mm knobs and 9 mm button caps, so they are a little higher above the knobs than on the VCV panel.
+- The SPEAKING LED has to stand tall enough to reach the 3.2 mm hole: set its height against the jacks' panel spacing when fitting.

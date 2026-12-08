@@ -47,6 +47,25 @@ int main() {
     st.nextPos = 15;
     show("Phrase mode, speaking word 15 of a long phrase", ui, st);
 
+    ui.back();  // -> Scan mode
+    ui.settings().phrase = 1;
+    st = UiStatus{};
+    st.selected = st.seqPhrase = 1;
+    st.nextPos = 2;
+    show("Scan mode, SEL CV at word 3 (underlined)", ui, st);
+
+    ui.back();  // -> Turing mode
+    st = UiStatus{};
+    st.selected = st.seqPhrase = 1;
+    st.speaking = true;
+    st.spokenPos = 1;
+    st.nextPos = -1;
+    st.sel.change = 0.25f;
+    st.turingLength = 8;
+    st.turingBits = 0xB4;
+    show("Turing mode, CHANGE 25%, 8-step loop", ui, st);
+    ui.back();  // -> Word
+
     ui.push();
     ui.turn(1);
     show("Menu, cursor on Chirp", ui, st);

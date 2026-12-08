@@ -68,7 +68,7 @@ struct CVSpeak : Module {
         configParam(BEND_PARAM, 0.f, 1.f, 0.f, "Bend (circuit-bent glitches)", "%", 0.f, 100.f);
         configParam(BLEND_PARAM, 0.f, 1.f, 1.f, "Blend (internal buzz to Carrier In)", "%", 0.f, 100.f);
         configParam(INTONATION_PARAM, 0.f, 1.f, 1.f, "Intonation (0 = monotone, 100% = natural)", "%", 0.f, 100.f);
-        configButton(BACK_PARAM, "Back (main screen: toggle Word / Phrase mode)");
+        configButton(BACK_PARAM, "Back (main screen: next mode - Word, Phrase, Scan, Turing)");
 
         // Legacy params: kept so old patches can be migrated (see fromJson).
         // They have no widgets and aren't randomized.
@@ -81,7 +81,7 @@ struct CVSpeak : Module {
         configInput(TRIG_INPUT, "Trigger (speak / next word)");
         configInput(RESET_INPUT, "Reset (back to the phrase's first word)");
         configInput(VOCT_INPUT, "Pitch (1V/oct)");
-        configInput(SELECT_INPUT, "Select CV (one word or phrase per semitone)");
+        configInput(SELECT_INPUT, "Select CV (Word/Phrase: one item per semitone; Scan: word position; Turing: CHANGE, 5 V = full)");
         configInput(SPEED_INPUT, "Speed CV (+/-5 V sweeps the knob range)");
         configInput(FORMANT_INPUT, "Formant CV (+/-5 V sweeps the knob range)");
         configInput(BEND_INPUT, "Bend CV (0-10 V)");
@@ -89,6 +89,7 @@ struct CVSpeak : Module {
         configOutput(AUDIO_OUTPUT, "Audio");
         configOutput(EOW_OUTPUT, "End of word trigger");
         onSampleRateChange();
+        voice.seed(random::u32());
     }
 
     void onSampleRateChange() override {
@@ -107,11 +108,11 @@ struct CVSpeak : Module {
         if (backButton.process(params[BACK_PARAM].getValue())) ui.back();
 
         const cvspeak::Settings& s = ui.settings();
-        const bool phrase = s.mode == cvspeak::Mode::Phrase;
-        const int count = phrase ? cvspeak::kNumPhrases : cvspeak::kNumWords;
-        const int cvOffset =
-            inputs[SELECT_INPUT].isConnected() ? selectCv.process(inputs[SELECT_INPUT].getVoltage()) : 0;
-        const int selected = cvspeak::wrapIndex((phrase ? s.phrase : s.word) + cvOffset, count);
+        const bool selPatched = inputs[SELECT_INPUT].isConnected();
+        const float selVolts = selPatched ? inputs[SELECT_INPUT].getVoltage() : 0.f;
+        const int cvOffset = selPatched ? selectCv.process(selVolts) : 0;
+        const cvspeak::Selection sel = cvspeak::resolveSelection(s, cvOffset, selVolts);
+        const int selected = sel.selected;
 
         cvspeak::VoiceInputs in;
         // Rack's convention: rising edge above ~1 V, re-armed below ~0.1 V.
@@ -123,6 +124,9 @@ struct CVSpeak : Module {
         in.mode = s.mode;
         in.word = selected;
         in.phrase = selected;
+        in.position = sel.position;
+        in.change = sel.change;
+        in.length = s.length;
         in.pitch = params[PITCH_PARAM].getValue() + inputs[VOCT_INPUT].getVoltage();
         // CV: +/-5 V sweeps a bipolar knob's whole range; Bend takes 0-10 V.
         in.speed = std::exp2(params[SPEED_PARAM].getValue() + 0.4f * inputs[SPEED_INPUT].getVoltage());
@@ -144,7 +148,11 @@ struct CVSpeak : Module {
         lights[SPEAKING_LIGHT].setBrightness(voice.speaking() ? 1.f : 0.f);
 
         status.selected = selected;
-        status.cvOffset = cvOffset;
+        status.cvOffset = sel.cvOffset;
+        status.sel = sel;
+        status.turingBits = voice.sequencer().turingRegister().bits();
+        status.turingLength = voice.sequencer().turingRegister().length();
+        status.turingStep = voice.sequencer().turingRegister().stepInLoop();
         status.speaking = voice.speaking();
         status.speakingWord = voice.currentWord();
         status.seqPhrase = voice.sequencer().phrase();
@@ -157,7 +165,10 @@ struct CVSpeak : Module {
     json_t* dataToJson() override {
         const cvspeak::Settings& s = ui.settings();
         json_t* rootJ = json_object();
-        json_object_set_new(rootJ, "mode", json_string(s.mode == cvspeak::Mode::Phrase ? "phrase" : "word"));
+        static const char* const kModeKeys[] = {"word", "phrase", "scan", "turing"};
+        json_object_set_new(rootJ, "mode", json_string(kModeKeys[static_cast<int>(s.mode)]));
+        json_object_set_new(rootJ, "change", json_real(s.change));
+        json_object_set_new(rootJ, "length", json_integer(s.length));
         if (cvspeak::kNumWords > 0) json_object_set_new(rootJ, "word", json_string(cvspeak::kWords[s.word].name));
         if (cvspeak::kNumPhrases > 0)
             json_object_set_new(rootJ, "phrase", json_string(cvspeak::kPhrases[s.phrase].text));
@@ -170,10 +181,14 @@ struct CVSpeak : Module {
 
     void dataFromJson(json_t* rootJ) override {
         cvspeak::Settings& s = ui.settings();
-        if (json_t* j = json_object_get(rootJ, "mode"))
-            s.mode = std::strcmp(json_string_value(j) ? json_string_value(j) : "", "phrase") == 0
-                         ? cvspeak::Mode::Phrase
-                         : cvspeak::Mode::Word;
+        if (const char* m = json_string_value(json_object_get(rootJ, "mode"))) {
+            static const char* const kModeKeys[] = {"word", "phrase", "scan", "turing"};
+            s.mode = cvspeak::Mode::Word;
+            for (int i = 0; i < cvspeak::kNumModes; ++i)
+                if (std::strcmp(m, kModeKeys[i]) == 0) s.mode = static_cast<cvspeak::Mode>(i);
+        }
+        if (json_t* j = json_object_get(rootJ, "change")) s.change = json_number_value(j);
+        if (json_t* j = json_object_get(rootJ, "length")) s.length = json_integer_value(j);
         if (json_t* j = json_object_get(rootJ, "wordIndex")) s.word = json_integer_value(j);
         if (json_t* j = json_object_get(rootJ, "phraseIndex")) s.phrase = json_integer_value(j);
         if (const char* name = json_string_value(json_object_get(rootJ, "word"))) {

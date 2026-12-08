@@ -51,7 +51,7 @@ struct Debounce {
 }
 
 // Knob and CV mapping, the same as the VCV module (src/CVSpeak.cpp).
-Controls mapControls(const controls::Readings& r, const cvspeak::Settings& s, int selected) {
+Controls mapControls(const controls::Readings& r, const cvspeak::Settings& s, const cvspeak::Selection& sel) {
     Controls c;
     c.pitch = (-2.f + 4.f * r.pitch) + r.voct;
     c.speed = std::exp2((-2.f + 4.f * r.speed) + 0.4f * r.speedCv);
@@ -61,7 +61,10 @@ Controls mapControls(const controls::Readings& r, const cvspeak::Settings& s, in
     c.intonation = r.intonation;
     c.chirp = s.chirp;
     c.mode = s.mode;
-    c.selected = selected;
+    c.selected = sel.selected;
+    c.position = sel.position;
+    c.change = sel.change;
+    c.length = s.length;
     c.carrierPatched = r.carrierPatched;
     return c;
 }
@@ -95,6 +98,18 @@ int main() {
     gpio_set_function(pins::kOledSck, GPIO_FUNC_SPI);
     gpio_set_function(pins::kOledMosi, GPIO_FUNC_SPI);
     oled::init(spi0, pins::kOledDc, pins::kOledRes);
+#ifdef CVSPEAK_OLED_FRAME
+    {  // panel-window test: a 1-pixel frame on rows 0 / 63 and columns 0 / 127
+        static uint8_t pages[8 * 128] = {};
+        for (int x = 0; x < 128; ++x) {
+            pages[x] |= 0x01;              // row 0
+            pages[7 * 128 + x] |= 0x80;    // row 63
+        }
+        for (int p = 0; p < 8; ++p) pages[p * 128] = pages[p * 128 + 127] = 0xFF;
+        oled::show(pages);
+        for (;;) tight_loop_contents();
+    }
+#endif
 
     controls::init();
     audio::start();
@@ -119,17 +134,18 @@ int main() {
         if (speak.pressedEdge(readings.speak)) g_shared.speakPresses = g_shared.speakPresses + 1;
 
         const cvspeak::Settings& s = ui.settings();
-        const bool phrase = s.mode == cvspeak::Mode::Phrase;
-        const int count = phrase ? cvspeak::kNumPhrases : cvspeak::kNumWords;
         const int cvOffset = selectCv.process(readings.selectCv);
-        const int selected = cvspeak::wrapIndex((phrase ? s.phrase : s.word) + cvOffset, count);
-        g_shared.publish(mapControls(readings, s, selected));
+        const cvspeak::Selection sel = cvspeak::resolveSelection(s, cvOffset, readings.selectCv);
+        g_shared.publish(mapControls(readings, s, sel));
 
         if (ms % kDisplayEveryMs == 0) {
             const Status& st = g_shared.status;
             cvspeak::UiStatus us;
-            us.selected = selected;
-            us.cvOffset = cvOffset;
+            us.selected = sel.selected;
+            us.cvOffset = sel.cvOffset;
+            us.sel = sel;
+            us.turingBits = st.turingBits;
+            us.turingLength = st.turingLength;
             us.speaking = st.speaking;
             us.speakingWord = st.currentWord;
             us.seqPhrase = st.seqPhrase;

@@ -14,6 +14,7 @@
 #include "i2s.pio.h"
 #endif
 #include "pico/multicore.h"
+#include "pico/rand.h"
 #include "pins.h"
 #include "shared.h"
 
@@ -53,6 +54,7 @@ cvspeak::Voice voice;
 
 void core1Main() {
     voice.setSampleRate(kSampleRate);
+    voice.seed(get_rand_32());  // a different Turing loop at each power-up
 
     bool trigWas = false, resetWas = false;
     uint32_t speakSeen = g_shared.speakPresses;
@@ -72,6 +74,9 @@ void core1Main() {
         in.mode = c.mode;
         in.word = c.selected;
         in.phrase = c.selected;
+        in.position = c.position;
+        in.change = c.change;
+        in.length = c.length;
 
         for (int i = 0; i < kBlock; ++i) {
 #ifdef CVSPEAK_MCP4725
@@ -138,6 +143,8 @@ void core1Main() {
         st.seqPhrase = voice.sequencer().phrase();
         st.spokenPos = voice.sequencer().spokenPosition();
         st.nextPos = voice.sequencer().nextPosition();
+        st.turingBits = voice.sequencer().turingRegister().bits();
+        st.turingLength = voice.sequencer().turingRegister().length();
     }
 }
 

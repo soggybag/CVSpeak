@@ -42,6 +42,7 @@ pico_generate_pio_header(cvspeak ${CMAKE_CURRENT_LIST_DIR}/src/i2s.pio)
 target_link_libraries(cvspeak
     pico_stdlib
     pico_multicore
+    pico_rand
     hardware_adc
     hardware_clocks
     hardware_i2c
@@ -52,6 +53,16 @@ target_link_libraries(cvspeak
 option(CVSPEAK_BREADBOARD "Bare Pico 2: no analog stages, buttons on GP15/20/22" OFF)
 if(CVSPEAK_BREADBOARD)
     target_compile_definitions(cvspeak PRIVATE CVSPEAK_BREADBOARD=1)
+endif()
+
+option(CVSPEAK_LOADTEST "Breadboard: hold FORMANT at +1.5 octaves (worst-case core 1 load)" OFF)
+if(CVSPEAK_LOADTEST)
+    target_compile_definitions(cvspeak PRIVATE CVSPEAK_LOADTEST=1)
+endif()
+
+option(CVSPEAK_OLED_FRAME "Show only a frame on the OLED's outermost pixels (panel-window measuring)" OFF)
+if(CVSPEAK_OLED_FRAME)
+    target_compile_definitions(cvspeak PRIVATE CVSPEAK_OLED_FRAME=1)
 endif()
 
 option(CVSPEAK_SSD1306 "SSD1306 (0.96in) OLED instead of the SH1106 (1.3in)" OFF)

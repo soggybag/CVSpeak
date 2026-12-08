@@ -132,7 +132,14 @@ IN ─ 1M ─ buffer ─┬─────────────── dry ─
 
 ## 6. Phase 0: test the idea in VCV (no hardware)
 
-Patch:
+**Built:** `tools/make_guitar_patch.py` writes `CVSpeak Guitar Test.vcv` to Rack's patches folder, using only Fundamental modules.
+
+- **Pick trigger:** Compare (A > SENS) → Gates (a retriggerable 80 ms gate) → TRIG. A re-pick while the last note still rings above SENS doesn't retrigger; the real detector is section 3a.
+- **GRIT:** VCF DRIVE, with the filter wide open.
+- **Voice gate:** Gates → Process (20 ms slew) → VCMixer channel 2 CV.
+- **Mix:** VCMixer channel 1 is the dry guitar, channel 2 the voice.
+
+The general idea:
 
 1. Guitar → audio interface → VCV Audio module → **CVSpeak CARRIER**.
 2. CVSpeak: Phrase mode, Blend fully external.

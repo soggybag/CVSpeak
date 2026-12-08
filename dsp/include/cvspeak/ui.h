@@ -3,7 +3,7 @@
 // plus a Back button, drawn into a 128x64 framebuffer.
 //
 //   Main screen   turn: choose the word or phrase   push: open menu
-//                 back: toggle Word / Phrase mode
+//                 back: next mode (Word, Phrase, Scan, Turing)
 //   Menu          turn: move between settings       push: edit the setting
 //                 back: leave the menu
 //   Editing       turn: change the value            push / back: done
@@ -22,7 +22,22 @@ struct Settings {
     int word = 0;             // selection in Word mode (index into kWords)
     int phrase = 0;           // selection in Phrase mode (index into kPhrases)
     float chirp = 0.5f;       // excitation character
+    float change = 0.f;       // Turing: CHANGE with nothing patched (SEL CV adds to it)
+    int length = 8;           // Turing: loop length, 2..16 steps
 };
+
+// What the TRIG will act on, from the settings and the SEL CV. Shared so the
+// VCV module and the firmware map the CV identically:
+//   Word / Phrase  SEL CV moves the selection, one item per semitone
+//   Scan           SEL CV is the word position in the phrase, one per semitone
+//   Turing         SEL CV adds to CHANGE, 5 V = full range
+struct Selection {
+    int selected = 0;         // word (Word mode) or phrase (other modes)
+    int cvOffset = 0;         // Word / Phrase: shown in the header
+    int position = 0;         // Scan
+    float change = 0.f;       // Turing, 0..1
+};
+Selection resolveSelection(const Settings& s, int cvOffset, float cvVolts);
 
 // What the voice is doing, for the screens. Filled in by the wrapper.
 struct UiStatus {
@@ -32,13 +47,17 @@ struct UiStatus {
     int speakingWord = -1;    // word being spoken (index into kWords)
     int seqPhrase = -1;       // the phrase sequencer's state
     int spokenPos = -1;
-    int nextPos = 0;
+    int nextPos = 0;          // -1 = not known (Turing)
+    Selection sel;            // Scan position and Turing CHANGE, for the header
+    uint16_t turingBits = 0;  // Turing register, for the loop display
+    int turingLength = 8;
+    int turingStep = 0;
 };
 
 class Ui {
 public:
     enum class Screen : uint8_t { Main, Menu };
-    enum Item : uint8_t { kItemMode, kItemChirp, kNumItems };
+    enum Item : uint8_t { kItemMode, kItemChirp, kItemChange, kItemLength, kNumItems };
 
     void turn(int detents);
     void push();
@@ -59,6 +78,7 @@ public:
 private:
     void renderWordMode(Framebuffer& fb, const UiStatus& status) const;
     void renderPhraseMode(Framebuffer& fb, const UiStatus& status) const;
+    void renderTuringLoop(Framebuffer& fb, const UiStatus& status) const;
     void renderMenu(Framebuffer& fb) const;
     void editItem(int detents);
 

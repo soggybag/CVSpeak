@@ -533,6 +533,92 @@ static void testSequencerPhraseChangeStartsFromTop() {
 
 // Phrase mode end to end through Voice, including RESET + TRIG in the same
 // block (clock and reset on one step): reset applies first, so word 1 speaks.
+static void testScanMode() {
+    PhraseSequencer seq(kTestPhrases, 2);
+    CHECK(seq.scan(0, 0) == 5);
+    CHECK(seq.scan(0, 2) == 7);
+    CHECK(seq.spokenPosition() == 2);
+    CHECK(seq.scan(0, 3) == 5);   // wraps past the end
+    CHECK(seq.scan(0, -1) == 7);  // and below zero
+    seq.cue(1, 1);
+    CHECK(seq.phrase() == 1 && seq.nextPosition() == 1);
+    CHECK(seq.scan(1, 1) == 2);
+}
+
+static void testTuringLockedLoopRepeats() {
+    for (int len : {2, 5, 8, 16}) {
+        PhraseSequencer seq(kTestPhrases, 2);
+        seq.seed(12345u + len);
+        std::vector<int> first;
+        for (int i = 0; i < len; ++i) first.push_back(seq.turing(0, 0.f, len));
+        for (int i = 0; i < 3 * len; ++i) CHECK(seq.turing(0, 0.f, len) == first[i % len]);
+        // RESET part-way: the next trigger plays the loop's first step again.
+        seq.turing(0, 0.f, len);
+        seq.turing(0, 0.f, len);
+        seq.reset();
+        CHECK(seq.turing(0, 0.f, len) == first[0]);
+        CHECK(seq.turingRegister().stepInLoop() == 1 % len);
+    }
+}
+
+static void testTuringRegisterRotatesAndFlips() {
+    TuringRegister r;
+    r.seed(99u);
+    const uint16_t start = r.bits() & 0xFF;
+    for (int i = 0; i < 8; ++i) r.step(0.f, 8);
+    CHECK((r.bits() & 0xFF) == start);  // locked: 8 steps = back where it started
+    for (int i = 0; i < 3; ++i) r.step(0.f, 8);
+    r.rewind();
+    CHECK((r.bits() & 0xFF) == start);
+    // flip probability 1 inverts the wrapping bit every step: after one full
+    // loop every bit is inverted.
+    for (int i = 0; i < 8; ++i) r.step(1.f, 8);
+    CHECK((r.bits() & 0xFF) == (~start & 0xFF));
+}
+
+static void testTuringFullChangeIsRandom() {
+    // CHANGE 1 (flip 0.5) over a 12-word pool: every word turns up, and the
+    // sequence doesn't settle into the locked loop.
+    static uint16_t pool[12];
+    for (int i = 0; i < 12; ++i) pool[i] = static_cast<uint16_t>(i);
+    const Phrase big[] = {{"pool", pool, 12}};
+    PhraseSequencer seq(big, 1);
+    seq.seed(7u);
+    int seen[12] = {};
+    int repeatsOfLoop = 0;
+    std::vector<int> words;
+    for (int i = 0; i < 2000; ++i) words.push_back(seq.turing(0, 1.f, 8));
+    for (int w : words) seen[w]++;
+    for (int i = 0; i < 12; ++i) CHECK(seen[i] > 40);  // ~167 each
+    for (size_t i = 8; i < words.size(); ++i) repeatsOfLoop += words[i] == words[i - 8];
+    CHECK(repeatsOfLoop < 600);  // a locked loop would repeat all 1992
+}
+
+static void testResolveSelection() {
+    Settings s;
+    s.word = 3;
+    s.phrase = 1;
+    s.change = 0.4f;
+    s.mode = Mode::Word;
+    Selection r = resolveSelection(s, 2, 2.f / 12.f);
+    CHECK(r.selected == 5 && r.cvOffset == 2);
+    s.mode = Mode::Phrase;
+    r = resolveSelection(s, 1, 1.f / 12.f);
+    CHECK(r.selected == wrapIndex(2, kNumPhrases) && r.cvOffset == 1);
+    s.mode = Mode::Scan;
+    r = resolveSelection(s, 4, 4.f / 12.f);
+    CHECK(r.selected == 1 && r.position == 4 && r.cvOffset == 0);  // CV moves the word, not the phrase
+    s.mode = Mode::Turing;
+    r = resolveSelection(s, 0, 0.f);
+    CHECK(std::fabs(r.change - 0.4f) < 1e-6f && r.selected == 1);
+    r = resolveSelection(s, 0, 2.5f);
+    CHECK(std::fabs(r.change - 0.9f) < 1e-6f);  // 5 V = full range
+    r = resolveSelection(s, 0, 10.f);
+    CHECK(r.change == 1.f);
+    r = resolveSelection(s, 0, -5.f);
+    CHECK(r.change == 0.f);
+}
+
 static void testVoicePhraseMode() {
     Voice v;
     v.setSampleRate(kRate);
@@ -644,10 +730,17 @@ static void testUiNavigation() {
     ui.turn(2);
     CHECK(ui.settings().word == 1);
 
-    ui.back();  // main screen: Back toggles the mode
+    ui.back();  // main screen: Back steps through the modes
     CHECK(ui.settings().mode == Mode::Phrase);
     ui.turn(1);
     CHECK(ui.settings().phrase == 1 && ui.settings().word == 1);  // each mode keeps its own selection
+    ui.back();
+    CHECK(ui.settings().mode == Mode::Scan);
+    ui.turn(1);
+    CHECK(ui.settings().phrase == 2);  // Scan and Turing pick a phrase too
+    ui.turn(-1);
+    ui.back();
+    CHECK(ui.settings().mode == Mode::Turing);
     ui.back();
     CHECK(ui.settings().mode == Mode::Word);
 
@@ -657,6 +750,24 @@ static void testUiNavigation() {
     CHECK(ui.cursor() == 0);  // clamps, doesn't wrap
     ui.turn(10);
     CHECK(ui.cursor() == Ui::kNumItems - 1);
+    CHECK(ui.cursor() == Ui::kItemLength);
+    ui.push();  // LENGTH clamps to 2..16
+    ui.turn(-20);
+    CHECK(ui.settings().length == TuringRegister::kMinLength);
+    ui.turn(30);
+    CHECK(ui.settings().length == TuringRegister::kMaxLength);
+    ui.turn(-8);
+    CHECK(ui.settings().length == 8);
+    ui.push();
+    ui.turn(-1);
+    CHECK(ui.cursor() == Ui::kItemChange);
+    ui.push();
+    ui.turn(5);
+    CHECK(std::fabs(ui.settings().change - 0.25f) < 1e-4f);
+    ui.turn(-10);
+    CHECK(ui.settings().change == 0.f);
+    ui.push();
+    ui.turn(-1);
     CHECK(ui.cursor() == Ui::kItemChirp);
 
     ui.push();
@@ -671,8 +782,10 @@ static void testUiNavigation() {
     ui.turn(-1);
     ui.push();
     ui.turn(1);
-    CHECK(ui.settings().mode == Mode::Phrase);  // Mode item toggles per detent
+    CHECK(ui.settings().mode == Mode::Phrase);  // Mode item steps per detent
     ui.turn(2);
+    CHECK(ui.settings().mode == Mode::Turing);
+    ui.turn(-2);
     CHECK(ui.settings().mode == Mode::Phrase);
     ui.back();
     CHECK(!ui.editing() && ui.screen() == Ui::Screen::Menu);
@@ -738,6 +851,25 @@ static void testUiRendersAllStates() {
     int total = 0;
     for (int p = 0; p < kNumPhrases; ++p) total += kPhrases[p].length;
     CHECK(boxes == total);
+
+    ui.back();  // Scan: the CV position is underlined before the trigger
+    st = UiStatus{};
+    st.selected = st.seqPhrase = 0;
+    st.nextPos = 1;
+    ui.render(fb, st);
+    CHECK(fb.pixel(0, 9));
+    ui.back();  // Turing: the loop row at the bottom, 1 bits filled
+    st = UiStatus{};
+    st.selected = st.seqPhrase = 0;
+    st.nextPos = -1;
+    st.turingLength = 16;
+    st.turingBits = 0x8001;   // first and last cells lit
+    st.sel.change = 0.5f;
+    ui.render(fb, st);
+    CHECK(fb.pixel(8, 59) && fb.pixel(117, 59));  // cells 0 and 15 (x0 = 8, 7 px pitch)
+    CHECK(!fb.pixel(15 + 3, 59));                  // cell 1 is a 0: only its underline
+    ui.back();  // back to Word
+
     ui.push();
     ui.render(fb, st);
     CHECK(fb.pixel(0, 9));  // menu header rule
@@ -772,6 +904,11 @@ int main() {
         {"sequencer advances and wraps", testSequencerAdvancesAndWraps},
         {"sequencer reset", testSequencerReset},
         {"sequencer phrase change starts from top", testSequencerPhraseChangeStartsFromTop},
+        {"scan mode", testScanMode},
+        {"Turing locked loop repeats (+ reset)", testTuringLockedLoopRepeats},
+        {"Turing register rotates and flips", testTuringRegisterRotatesAndFlips},
+        {"Turing full CHANGE is random", testTuringFullChangeIsRandom},
+        {"selection per mode (SEL CV)", testResolveSelection},
         {"voice phrase mode (+ reset with trig)", testVoicePhraseMode},
         {"voice word mode ignores reset", testVoiceWordModeIgnoresReset},
         {"retrigger switches word", testRetriggerSwitchesWord},

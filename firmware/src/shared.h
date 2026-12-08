@@ -19,6 +19,9 @@ struct Controls {
     bool carrierPatched = false;
     cvspeak::Mode mode = cvspeak::Mode::Word;
     int selected = 0;         // word or phrase, after SEL CV
+    int position = 0;         // Scan: word position (SEL CV)
+    float change = 0.f;       // Turing: CHANGE after SEL CV, 0..1
+    int length = 8;           // Turing: loop length
 };
 
 struct Status {
@@ -27,6 +30,8 @@ struct Status {
     volatile int seqPhrase = -1;
     volatile int spokenPos = -1;
     volatile int nextPos = 0;
+    volatile uint16_t turingBits = 0;
+    volatile int turingLength = 8;
     volatile uint32_t loadPermille = 0;  // core 1 busy time, last second
     volatile uint32_t dacLate = 0;       // MCP4725 build: samples started late (jitter), last second
     volatile uint32_t dacDrops = 0;      // MCP4725 build: samples lost (I2C FIFO full), last second

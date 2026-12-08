@@ -8,29 +8,29 @@ struct Mm {
     float x, y;
 };
 
-constexpr Mm kDisplay{26.95f, 21.0f};  // centre of the active area
-constexpr Mm kOledSize{29.42f, 14.71f};       // 1.3" 128x64 active area
+constexpr Mm kDisplay{26.95f, 25.5f};  // centre of the active area
+constexpr Mm kOledSize{29.44f, 14.72f};       // 1.3" 128x64 active area
 constexpr float kVcvDisplayScale = 1.5f;
 
-constexpr Mm kEncoder{61.3f, 17.5f};
-constexpr Mm kBackButton{61.3f, 33.0f};
-constexpr Mm kSpeakingLight{66.6f, 33.0f};
-constexpr Mm kPitchKnob{14.0f, 50.0f};
-constexpr Mm kSpeedKnob{35.56f, 50.0f};
-constexpr Mm kFormantKnob{57.12f, 50.0f};
-constexpr Mm kBendKnob{14.0f, 68.0f};
-constexpr Mm kBlendKnob{35.56f, 68.0f};
-constexpr Mm kIntonationKnob{57.12f, 68.0f};
-constexpr Mm kTrigIn{10.5f, 90.0f};
-constexpr Mm kResetIn{27.2f, 90.0f};
-constexpr Mm kVoctIn{43.9f, 90.0f};
-constexpr Mm kSelectIn{60.6f, 90.0f};
-constexpr Mm kSpeedIn{10.5f, 101.3f};
-constexpr Mm kFormantIn{27.2f, 101.3f};
-constexpr Mm kBendIn{43.9f, 101.3f};
-constexpr Mm kCarrierIn{60.6f, 101.3f};
-constexpr Mm kSpeakButton{10.5f, 113.2f};
-constexpr Mm kEowOut{43.9f, 113.2f};
-constexpr Mm kAudioOut{60.6f, 113.2f};
+constexpr Mm kEncoder{62.0f, 19.5f};
+constexpr Mm kBackButton{62.0f, 35.0f};
+constexpr Mm kSpeakingLight{53.2f, 35.0f};
+constexpr Mm kPitchKnob{14.0f, 49.5f};
+constexpr Mm kSpeedKnob{35.56f, 49.5f};
+constexpr Mm kFormantKnob{57.12f, 49.5f};
+constexpr Mm kBendKnob{14.0f, 66.5f};
+constexpr Mm kBlendKnob{35.56f, 66.5f};
+constexpr Mm kIntonationKnob{57.12f, 66.5f};
+constexpr Mm kTrigIn{10.5f, 84.5f};
+constexpr Mm kResetIn{27.2f, 84.5f};
+constexpr Mm kVoctIn{43.9f, 84.5f};
+constexpr Mm kSelectIn{60.6f, 84.5f};
+constexpr Mm kSpeedIn{10.5f, 98.0f};
+constexpr Mm kFormantIn{27.2f, 98.0f};
+constexpr Mm kBendIn{43.9f, 98.0f};
+constexpr Mm kCarrierIn{60.6f, 98.0f};
+constexpr Mm kSpeakButton{10.5f, 111.5f};
+constexpr Mm kEowOut{43.9f, 111.5f};
+constexpr Mm kAudioOut{60.6f, 111.5f};
 
 }  // namespace panel

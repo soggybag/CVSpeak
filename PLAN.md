@@ -16,6 +16,17 @@ We prototype it as a VCV Rack module first, using a DSP core that is shared with
 |---|---|---|---|
 | **Word** | Selects a word from the whole vocabulary | Speaks the selected word | — |
 | **Phrase** | Selects a phrase (a sentence or paragraph bank) | Speaks the **next word** in the phrase, wrapping at the end | Moves back to the first word (doesn't cut off the current word) |
+| **Scan** | Knob selects the phrase. **SEL CV picks the word inside it** (one word per semitone, wrapping) | Speaks the word at the CV position | — |
+| **Turing** | Knob selects the phrase. **SEL CV adds to CHANGE** (+5 V = full range) | Steps a Turing-machine register and speaks the word it points to | Rewinds the loop to its first step |
+
+- **Scan** covers "random word from a phrase": patch a random or S&H CV into SEL. A sequencer CV gives a fixed word order, and a slow LFO sweeps through the phrase.
+- **Turing** (added 2026-12-08), after Music Thing's Turing Machine:
+  - A 16-bit register rotates one step per trigger. On each step the bit coming round is flipped with probability CHANGE / 2, so CHANGE 0 = a locked loop that repeats, 50% = slowly mutating, 100% = fully random.
+  - LENGTH (2–16, menu) sets the loop length in triggers.
+  - The word is the register's top 8 bits scaled onto the phrase: `value8 × phrase length >> 8`.
+  - The display shows the loop as a row of cells along the bottom, with the current step marked, and CHANGE % in the header.
+  - The register is seeded from a hardware random number at power-up (`get_rand_32()` on the Pico, `random::u32()` in VCV).
+- **Switching modes**: BACK on the main screen cycles Word → Phrase → Scan → Turing. CHANGE and LENGTH are in the menu.
 
 - **EOW out**: fires a trigger when each word ends. Patch it back into TRIG to speak a whole phrase on its own, or use it to clock other modules.
 - **Retrigger behavior**: if a trigger arrives while a word is still playing, the current word is cut off and the next one starts. A "finish word first" setting can come later.
@@ -137,14 +148,45 @@ Mitchell builds and designs Eurorack PCBs, so there's no full analog breadboard:
 - 1V/oct calibration routine in firmware.
 - v1 later: chip-down RP2350 for cost.
 
+### Phase 7: Scan and Turing modes ✅ (2026-12-08)
+- Shared core (`sequencer.h/.cpp`): `Mode::Scan` and `Mode::Turing`, `TuringRegister` (16-bit, xorshift RNG, LENGTH 2–16), `PhraseSequencer::scan()`, `turing()`, `cue()`. RESET also rewinds the Turing loop.
+- `resolveSelection()` in `ui.h` maps the knob and SEL CV for each mode, so VCV and the firmware share one mapping.
+- UI: the BACK button cycles all four modes; CHANGE and LENGTH menu items; Scan and Turing main screens (`make screens`).
+- VCV: patch JSON saves the mode as word/phrase/scan/turing, plus change and length. Tooltips updated.
+- Firmware: the new controls pass to core 1; the RNG is seeded with `get_rand_32()` (`pico_rand`).
+- 37 unit tests. `make vcv`, `make firmware` and `make firmware-breadboard` build.
+- **No hardware change.** The modes reuse TRIG, RESET and the SEL CV jack.
+
+### Phase 8: Bank format
+Move the vocabulary out of the firmware image so words can change without a rebuild.
+- One binary bank: header (magic, version, counts, CRC32), word table (name + LPC frames, about 110 bytes per word), phrase table (name + word indices).
+- Firmware reads it from a fixed QSPI flash region, separate from the program. Falls back to the built-in vocabulary if the CRC fails.
+- VCV loads the same file (a "Load bank…" context menu item; the path is saved in the patch).
+- Room: 4 MB flash minus ~120 KB firmware leaves ~3.5 MB, about 30,000 words. Vocabulary size is not a constraint.
+
+### Phase 9: Web vocabulary tool
+A static page on **GitHub Pages** (free hosting, no server, works offline once loaded).
+- **Voice sources**: record with the mic, drop in a WAV, or type text for TTS. TTS must run in the page so the audio can be captured: Piper or eSpeak NG compiled to WASM. (Browser Web Speech can't be recorded, so it's out.)
+- **Encode and preview**: the shared `dsp/` LPC encoder and decoder compiled to WASM with Emscripten, so the preview sounds exactly like the module, including Pitch, Speed and Formant.
+- **Edit**: trim the word, name it, build phrases by dragging words into order.
+- **Export**:
+  - a **UF2 bank** that writes only the bank region. Hold BOOTSEL, plug in USB, drag the file on. No tools to install.
+  - a bank file for VCV.
+- Import an existing bank to edit it.
+- A desktop app isn't needed. If it's ever wanted, the same page can be wrapped later.
+
+### Phase 10: Shipped vocabulary
+- Pick the word list (numbers, letters, musical terms, robot phrases) and build it with the web tool.
+- Voice licence decides the source; see Open decisions.
+
 ### Later ideas
-- Load custom words and phrases over USB (mass storage or WebSerial).
+- WebSerial bank upload without BOOTSEL (needs USB CDC in the firmware).
 - A SAM- or Votrax-style phoneme mode for arbitrary words.
 
 ## 5. Open decisions
 1. ~~**Audio I/O chip**~~: decided. **ES8388** (LCSC C365736), with a 12 MHz MCLK from the Pico's crystal (2026-11-07). See `hardware/docs/Hardware Decisions.md`.
 2. **Width**: 14 HP for now. Revisit once the VCV panel layout is settled.
-3. **Vocabulary**: what words or phrases to ship, and whose voice records them.
+3. **Vocabulary**: what words or phrases to ship, and whose voice records them. The voice must allow commercial use: macOS `say` voices don't. Options: your own recordings, a Piper voice with a permissive licence (check each model card), or eSpeak NG (GPL, matches our licence).
 4. ~~**License**~~: decided. GPL-3.0-or-later for everything (`LICENSE`, 2026-11-07).
 
 ## 6. Hardware notes (collected during VCV development)

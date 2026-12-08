@@ -94,6 +94,11 @@ void scan(Readings& r) {
     r.back = !gpio_get(kBreadboardBack);
     r.speak = !gpio_get(kBreadboardSpeak);
     r.encoderPush = !gpio_get(kBreadboardPush);
+#ifdef CVSPEAK_LOADTEST
+    // worst case for core 1: FORMANT knob full CW + 2.5 V CV = +1.5 octaves
+    r.formant = 1.f;
+    r.formantCv = 2.5f;
+#endif
 #else
     float a[8], b[8];
     for (int ch = 0; ch < 8; ++ch) {

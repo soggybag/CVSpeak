@@ -68,8 +68,15 @@ void Voice::process(const VoiceInputs& in, float* out, int n, VoiceOutputs& outs
     outs.eow = false;
 
     if (in.reset) sequencer_.reset();
+    if (in.mode == Mode::Scan) sequencer_.cue(in.phrase, in.position);  // for the display
     if (in.trig && kNumWords > 0) {
-        int w = in.mode == Mode::Phrase ? sequencer_.next(in.phrase) : in.word;
+        int w = in.word;
+        switch (in.mode) {
+            case Mode::Word: break;
+            case Mode::Phrase: w = sequencer_.next(in.phrase); break;
+            case Mode::Scan: w = sequencer_.scan(in.phrase, in.position); break;
+            case Mode::Turing: w = sequencer_.turing(in.phrase, in.change, in.length); break;
+        }
         if (w >= 0) {
             if (w >= kNumWords) w = kNumWords - 1;
             word_ = w;

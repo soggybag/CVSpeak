@@ -18,5 +18,7 @@ hardware/**/fp-info-cache
 hardware/**/*.kicad_prl
 hardware/*.rpt
 hardware/scripts/__pycache__/
+hardware/production/
+hardware/Front-Panel/production/
 
 .DS_Store

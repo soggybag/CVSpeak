@@ -38,7 +38,7 @@ struct Text {
     const char* str() const { return buf; }
 };
 
-int countFor(Mode m) { return m == Mode::Phrase ? kNumPhrases : kNumWords; }
+int countFor(Mode m) { return selectsPhrase(m) ? kNumPhrases : kNumWords; }
 
 int percent(float v) { return static_cast<int>(std::lround(v * 100.f)); }
 
@@ -72,16 +72,44 @@ void drawHeader(Framebuffer& fb, const char* title, int index, int count, int cv
 
 }  // namespace
 
+Selection resolveSelection(const Settings& s, int cvOffset, float cvVolts) {
+    Selection r;
+    switch (s.mode) {
+        case Mode::Word:
+            r.selected = wrapIndex(s.word + cvOffset, kNumWords);
+            r.cvOffset = cvOffset;
+            break;
+        case Mode::Phrase:
+            r.selected = wrapIndex(s.phrase + cvOffset, kNumPhrases);
+            r.cvOffset = cvOffset;
+            break;
+        case Mode::Scan:
+            r.selected = wrapIndex(s.phrase, kNumPhrases);
+            r.position = cvOffset;
+            break;
+        case Mode::Turing: {
+            r.selected = wrapIndex(s.phrase, kNumPhrases);
+            const float c = s.change + cvVolts / 5.f;
+            r.change = c < 0.f ? 0.f : (c > 1.f ? 1.f : c);
+            break;
+        }
+    }
+    return r;
+}
+
 void Ui::clampSettings() {
     settings_.word = kNumWords > 0 ? wrapIndex(settings_.word, kNumWords) : 0;
     settings_.phrase = kNumPhrases > 0 ? wrapIndex(settings_.phrase, kNumPhrases) : 0;
     settings_.chirp = stepPercent(settings_.chirp, 0);
+    settings_.change = stepPercent(settings_.change, 0);
+    if (settings_.length < TuringRegister::kMinLength) settings_.length = TuringRegister::kMinLength;
+    if (settings_.length > TuringRegister::kMaxLength) settings_.length = TuringRegister::kMaxLength;
 }
 
 void Ui::turn(int detents) {
     if (detents == 0) return;
     if (screen_ == Screen::Main) {
-        int& sel = settings_.mode == Mode::Phrase ? settings_.phrase : settings_.word;
+        int& sel = selectsPhrase(settings_.mode) ? settings_.phrase : settings_.word;
         sel = wrapIndex(sel + detents, countFor(settings_.mode));
     } else if (editing_) {
         editItem(detents);
@@ -102,7 +130,7 @@ void Ui::push() {
 
 void Ui::back() {
     if (screen_ == Screen::Main) {
-        settings_.mode = settings_.mode == Mode::Word ? Mode::Phrase : Mode::Word;
+        settings_.mode = stepMode(settings_.mode, 1);
     } else if (editing_) {
         editing_ = false;
     } else {
@@ -112,11 +140,15 @@ void Ui::back() {
 
 void Ui::editItem(int detents) {
     switch (cursor_) {
-        case kItemMode:
-            if (detents % 2 != 0)
-                settings_.mode = settings_.mode == Mode::Word ? Mode::Phrase : Mode::Word;
-            break;
+        case kItemMode: settings_.mode = stepMode(settings_.mode, detents); break;
         case kItemChirp: settings_.chirp = stepPercent(settings_.chirp, detents); break;
+        case kItemChange: settings_.change = stepPercent(settings_.change, detents); break;
+        case kItemLength: {
+            int l = settings_.length + detents;
+            l = l < TuringRegister::kMinLength ? TuringRegister::kMinLength : l;
+            settings_.length = l > TuringRegister::kMaxLength ? TuringRegister::kMaxLength : l;
+            break;
+        }
         default: break;
     }
 }
@@ -125,7 +157,7 @@ void Ui::render(Framebuffer& fb, const UiStatus& status) const {
     fb.clear();
     if (screen_ == Screen::Menu) {
         renderMenu(fb);
-    } else if (settings_.mode == Mode::Phrase && kNumPhrases > 0) {
+    } else if (selectsPhrase(settings_.mode) && kNumPhrases > 0) {
         renderPhraseMode(fb, status);
     } else {
         renderWordMode(fb, status);
@@ -167,13 +199,23 @@ void Ui::renderPhraseMode(Framebuffer& fb, const UiStatus& status) const {
         spoken = status.speaking ? status.spokenPos : -1;
         next = status.nextPos;
     }
-    Text pos;  // word position in the phrase
-    pos.add((spoken >= 0 ? spoken : next) + 1).add("/").add(phrase.length);
-    drawHeader(fb, "PHR", sel, kNumPhrases, status.cvOffset, pos.str());
+    const Mode mode = settings_.mode;
+    Text right;
+    if (mode == Mode::Turing) {  // CHANGE in percent (after CV)
+        right.add("C").add(percent(status.sel.change)).add("%");
+    } else {                     // word position in the phrase
+        int shown = spoken >= 0 ? spoken : next;
+        if (shown < 0) shown = 0;
+        right.add(shown + 1).add("/").add(phrase.length);
+    }
+    const char* title = mode == Mode::Scan ? "SCAN" : (mode == Mode::Turing ? "TUR" : "PHR");
+    drawHeader(fb, title, sel, kNumPhrases, status.cvOffset, right.str());
+    if (mode == Mode::Turing) renderTuringLoop(fb, status);
     if (phrase.length <= 0) return;
 
     constexpr int kMaxWords = 128;
-    constexpr int kTop = 13, kLineHeight = 10, kLines = 5;
+    constexpr int kTop = 13, kLineHeight = 10;
+    const int kLines = mode == Mode::Turing ? 4 : 5;  // Turing: loop drawn on the bottom row
     int xs[kMaxWords], lines[kMaxWords];
     const int n = phrase.length < kMaxWords ? phrase.length : kMaxWords;
     // 1 px margins so the spoken word's inverted box isn't clipped.
@@ -190,7 +232,7 @@ void Ui::renderPhraseMode(Framebuffer& fb, const UiStatus& status) const {
         x += w + Framebuffer::kAdvance;
     }
 
-    const int focus = spoken >= 0 ? spoken : (next < n ? next : 0);
+    const int focus = spoken >= 0 ? spoken : (next >= 0 && next < n ? next : 0);
     int first = lines[focus] - (kLines - 2);  // keep a line of context below
     if (first > lines[n - 1] - (kLines - 1)) first = lines[n - 1] - (kLines - 1);
     if (first < 0) first = 0;
@@ -215,6 +257,21 @@ void Ui::renderPhraseMode(Framebuffer& fb, const UiStatus& status) const {
     if (lines[n - 1] - first >= kLines) fb.fillRect(W - 3, kTop + kLines * kLineHeight - 3, 3, 1);
 }
 
+// The Turing loop on the bottom row: one cell per step, filled = 1. The cell
+// at the left is the step the next trigger plays after a RESET.
+void Ui::renderTuringLoop(Framebuffer& fb, const UiStatus& status) const {
+    const int len = status.turingLength;
+    constexpr int kY = 57, kCell = 7, kH = 6;
+    const int x0 = (W - len * kCell) / 2;
+    for (int i = 0; i < len; ++i) {
+        const int x = x0 + i * kCell;
+        if ((status.turingBits >> (len - 1 - i)) & 1)
+            fb.fillRect(x, kY, kCell - 1, kH);
+        else
+            fb.hline(x, kY + kH - 1, kCell - 1);
+    }
+}
+
 void Ui::renderMenu(Framebuffer& fb) const {
     fb.drawText(0, 0, "MENU");
     drawRight(fb, 0, editing_ ? "EDIT" : "");
@@ -227,7 +284,15 @@ void Ui::renderMenu(Framebuffer& fb) const {
         switch (i) {
             case kItemMode:
                 label = "MODE";
-                value.add(settings_.mode == Mode::Phrase ? "PHRASE" : "WORD");
+                value.add(modeName(settings_.mode));
+                break;
+            case kItemChange:
+                label = "CHANGE";
+                value.add(percent(settings_.change)).add("%");
+                break;
+            case kItemLength:
+                label = "LENGTH";
+                value.add(settings_.length);
                 break;
             case kItemChirp:
                 label = "CHIRP";

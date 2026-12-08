@@ -23,7 +23,10 @@ struct VoiceInputs {
     float blend = 1.f;       // with a carrier: 0 = internal buzz, 1 = carrier only
     Mode mode = Mode::Word;
     int word = 0;            // Word mode: index into kWords, latched on trig
-    int phrase = 0;          // Phrase mode: index into kPhrases
+    int phrase = 0;          // Phrase / Scan / Turing modes: index into kPhrases
+    int position = 0;        // Scan mode: word position in the phrase (wraps)
+    float change = 0.f;      // Turing mode: 0 = locked loop .. 1 = random every step
+    int length = 8;          // Turing mode: loop length in steps, 2..16
     bool trig = false;       // rising edge: speak (cuts off the current word)
     bool reset = false;      // rising edge: next trig speaks the phrase's first word.
                              // Applied before trig, so both at once speak word 1.
@@ -47,6 +50,8 @@ public:
     static float softClip(float x);
     int currentWord() const { return word_; }  // last word triggered, -1 if none
     const PhraseSequencer& sequencer() const { return sequencer_; }
+    // Seeds the Turing register (VCV: per module instance; firmware: at boot).
+    void seed(uint32_t s) { sequencer_.seed(s); }
 
 private:
     void setFormant(float ratio);
