@@ -37,9 +37,10 @@ private:
 class LpcSynth {
 public:
     // Starts speaking `word` from its first frame, cutting off any current word.
+    // The word is copied; its data must stay valid until the word ends.
     void start(const LpcWord& word);
-    void stop() { word_ = nullptr; }
-    bool active() const { return word_ != nullptr; }
+    void stop() { active_ = false; }
+    bool active() const { return active_; }
 
     // Samples per second at which tick() is called. 8 kHz = formants as
     // recorded; 16 kHz = an octave up. Pitch and speed are unaffected.
@@ -80,7 +81,8 @@ private:
     void decodeNext();
     uint32_t random();
 
-    const LpcWord* word_ = nullptr;
+    bool active_ = false;
+    float medianPeriod_ = 0.f;  // of the word being spoken
     lpc::BitReader reader_;
     Params cur_, next_;
     bool nextIsStop_ = false;

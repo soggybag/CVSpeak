@@ -2,7 +2,7 @@
 // Speech modes, the Phrase-mode word sequencer, and the knob + CV selection
 // mapping. Shared so VCV and the hardware select and step identically.
 
-#include "cvspeak/word_bank.h"
+#include "cvspeak/bank.h"
 
 namespace cvspeak {
 
@@ -71,9 +71,11 @@ private:
 class PhraseSequencer {
 public:
     PhraseSequencer() = default;
-    PhraseSequencer(const Phrase* phrases, int count) : phrases_(phrases), count_(count) {}
+    explicit PhraseSequencer(const Bank* bank) : bank_(bank) {}
+    // Switches banks; the next trigger starts the selected phrase from the top.
+    void setBank(const Bank* bank);
 
-    // Returns the word index (into kWords) to speak for this trigger and
+    // Returns the word index (into the bank's words) to speak for this trigger and
     // advances, wrapping at the end. Selecting a different phrase starts it
     // from its first word. Returns -1 if there are no phrases.
     int next(int phrase);
@@ -98,8 +100,7 @@ public:
     int nextPosition() const { return pos_; }        // word the next trigger speaks
 
 private:
-    const Phrase* phrases_ = kPhrases;
-    int count_ = kNumPhrases;
+    const Bank* bank_ = &Bank::builtin();
     int phrase_ = -1;
     int pos_ = 0;
     int spoken_ = -1;

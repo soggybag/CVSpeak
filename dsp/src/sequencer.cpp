@@ -89,10 +89,18 @@ int TuringRegister::value8() const {
 
 // ---- PhraseSequencer ---------------------------------------------------------
 
+void PhraseSequencer::setBank(const Bank* bank) {
+    bank_ = bank;
+    phrase_ = -1;
+    pos_ = 0;
+    spoken_ = -1;
+}
+
 int PhraseSequencer::selectPhrase(int phrase) {
-    if (count_ <= 0) return -1;
+    const int count = bank_ ? bank_->numPhrases() : 0;
+    if (count <= 0) return -1;
     if (phrase < 0) phrase = 0;
-    if (phrase >= count_) phrase = count_ - 1;
+    if (phrase >= count) phrase = count - 1;
     if (phrase != phrase_) {
         phrase_ = phrase;
         pos_ = 0;
@@ -104,27 +112,27 @@ int PhraseSequencer::scan(int phrase, int position) {
     cue(phrase, position);
     if (phrase_ < 0) return -1;
     spoken_ = pos_;
-    return phrases_[phrase_].words[spoken_];
+    return bank_->phrase(phrase_).words[spoken_];
 }
 
 void PhraseSequencer::cue(int phrase, int position) {
     if (selectPhrase(phrase) < 0) return;
-    pos_ = wrapIndex(position, phrases_[phrase_].length);
+    pos_ = wrapIndex(position, bank_->phrase(phrase_).length);
 }
 
 int PhraseSequencer::turing(int phrase, float change, int length) {
     if (selectPhrase(phrase) < 0) return -1;
     change = change < 0.f ? 0.f : (change > 1.f ? 1.f : change);
     turing_.step(0.5f * change, length);
-    const int n = phrases_[phrase_].length;
-    spoken_ = (turing_.value8() * n) >> 8;
+    const Phrase p = bank_->phrase(phrase_);
+    spoken_ = (turing_.value8() * p.length) >> 8;
     pos_ = -1;  // unknown until the next step
-    return phrases_[phrase_].words[spoken_];
+    return p.words[spoken_];
 }
 
 int PhraseSequencer::next(int phrase) {
     if (selectPhrase(phrase) < 0) return -1;
-    const Phrase& p = phrases_[phrase_];
+    const Phrase p = bank_->phrase(phrase_);
     if (pos_ < 0 || pos_ >= p.length) pos_ = 0;
     spoken_ = pos_;
     pos_ = (pos_ + 1) % p.length;

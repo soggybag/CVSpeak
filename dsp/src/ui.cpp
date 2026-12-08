@@ -38,7 +38,7 @@ struct Text {
     const char* str() const { return buf; }
 };
 
-int countFor(Mode m) { return selectsPhrase(m) ? kNumPhrases : kNumWords; }
+int countFor(const Bank& b, Mode m) { return selectsPhrase(m) ? b.numPhrases() : b.numWords(); }
 
 int percent(float v) { return static_cast<int>(std::lround(v * 100.f)); }
 
@@ -72,23 +72,23 @@ void drawHeader(Framebuffer& fb, const char* title, int index, int count, int cv
 
 }  // namespace
 
-Selection resolveSelection(const Settings& s, int cvOffset, float cvVolts) {
+Selection resolveSelection(const Bank& bank, const Settings& s, int cvOffset, float cvVolts) {
     Selection r;
     switch (s.mode) {
         case Mode::Word:
-            r.selected = wrapIndex(s.word + cvOffset, kNumWords);
+            r.selected = wrapIndex(s.word + cvOffset, bank.numWords());
             r.cvOffset = cvOffset;
             break;
         case Mode::Phrase:
-            r.selected = wrapIndex(s.phrase + cvOffset, kNumPhrases);
+            r.selected = wrapIndex(s.phrase + cvOffset, bank.numPhrases());
             r.cvOffset = cvOffset;
             break;
         case Mode::Scan:
-            r.selected = wrapIndex(s.phrase, kNumPhrases);
+            r.selected = wrapIndex(s.phrase, bank.numPhrases());
             r.position = cvOffset;
             break;
         case Mode::Turing: {
-            r.selected = wrapIndex(s.phrase, kNumPhrases);
+            r.selected = wrapIndex(s.phrase, bank.numPhrases());
             const float c = s.change + cvVolts / 5.f;
             r.change = c < 0.f ? 0.f : (c > 1.f ? 1.f : c);
             break;
@@ -97,9 +97,15 @@ Selection resolveSelection(const Settings& s, int cvOffset, float cvVolts) {
     return r;
 }
 
+void Ui::setBank(const Bank* bank) {
+    bank_ = bank ? bank : &Bank::builtin();
+    clampSettings();
+}
+
 void Ui::clampSettings() {
-    settings_.word = kNumWords > 0 ? wrapIndex(settings_.word, kNumWords) : 0;
-    settings_.phrase = kNumPhrases > 0 ? wrapIndex(settings_.phrase, kNumPhrases) : 0;
+    const int nw = bank_->numWords(), np = bank_->numPhrases();
+    settings_.word = nw > 0 ? wrapIndex(settings_.word, nw) : 0;
+    settings_.phrase = np > 0 ? wrapIndex(settings_.phrase, np) : 0;
     settings_.chirp = stepPercent(settings_.chirp, 0);
     settings_.change = stepPercent(settings_.change, 0);
     if (settings_.length < TuringRegister::kMinLength) settings_.length = TuringRegister::kMinLength;
@@ -110,7 +116,7 @@ void Ui::turn(int detents) {
     if (detents == 0) return;
     if (screen_ == Screen::Main) {
         int& sel = selectsPhrase(settings_.mode) ? settings_.phrase : settings_.word;
-        sel = wrapIndex(sel + detents, countFor(settings_.mode));
+        sel = wrapIndex(sel + detents, countFor(*bank_, settings_.mode));
     } else if (editing_) {
         editItem(detents);
     } else {
@@ -157,7 +163,7 @@ void Ui::render(Framebuffer& fb, const UiStatus& status) const {
     fb.clear();
     if (screen_ == Screen::Menu) {
         renderMenu(fb);
-    } else if (selectsPhrase(settings_.mode) && kNumPhrases > 0) {
+    } else if (selectsPhrase(settings_.mode) && bank_->numPhrases() > 0) {
         renderPhraseMode(fb, status);
     } else {
         renderWordMode(fb, status);
@@ -167,24 +173,26 @@ void Ui::render(Framebuffer& fb, const UiStatus& status) const {
 // The selected word large, with its neighbours above and below so turning
 // the encoder feels like scrolling a list.
 void Ui::renderWordMode(Framebuffer& fb, const UiStatus& status) const {
-    drawHeader(fb, "WORD", status.selected, kNumWords, status.cvOffset);
-    if (kNumWords <= 0) return;
-    const int sel = wrapIndex(status.selected, kNumWords);
+    const Bank& b = *bank_;
+    const int count = b.numWords();
+    drawHeader(fb, "WORD", status.selected, count, status.cvOffset);
+    if (count <= 0) return;
+    const int sel = wrapIndex(status.selected, count);
 
-    if (kNumWords > 1) {
-        drawCentered(fb, 13, kWords[wrapIndex(sel - 1, kNumWords)].name);
-        drawCentered(fb, 45, kWords[wrapIndex(sel + 1, kNumWords)].name);
+    if (count > 1) {
+        drawCentered(fb, 13, b.wordName(wrapIndex(sel - 1, count)));
+        drawCentered(fb, 45, b.wordName(wrapIndex(sel + 1, count)));
     }
-    const char* name = kWords[sel].name;
+    const char* name = b.wordName(sel);
     if (Framebuffer::textWidth(name, 2) <= W) {
         drawCentered(fb, 24, name, 2);
     } else {
         drawCentered(fb, 28, name);
     }
 
-    if (status.speaking && status.speakingWord >= 0 && status.speakingWord < kNumWords) {
+    if (status.speaking && status.speakingWord >= 0 && status.speakingWord < count) {
         Text t;
-        t.add("> ").add(kWords[status.speakingWord].name);
+        t.add("> ").add(b.wordName(status.speakingWord));
         fb.drawText(0, 56, t.str());
     }
 }
@@ -192,8 +200,9 @@ void Ui::renderWordMode(Framebuffer& fb, const UiStatus& status) const {
 // The selected phrase, word-wrapped. The word being spoken is inverted and
 // the word the next TRIG speaks is underlined. Long phrases scroll.
 void Ui::renderPhraseMode(Framebuffer& fb, const UiStatus& status) const {
-    const int sel = wrapIndex(status.selected, kNumPhrases);
-    const Phrase& phrase = kPhrases[sel];
+    const Bank& b = *bank_;
+    const int sel = wrapIndex(status.selected, b.numPhrases());
+    const Phrase phrase = b.phrase(sel);
     int spoken = -1, next = 0;
     if (status.seqPhrase == sel) {
         spoken = status.speaking ? status.spokenPos : -1;
@@ -209,7 +218,7 @@ void Ui::renderPhraseMode(Framebuffer& fb, const UiStatus& status) const {
         right.add(shown + 1).add("/").add(phrase.length);
     }
     const char* title = mode == Mode::Scan ? "SCAN" : (mode == Mode::Turing ? "TUR" : "PHR");
-    drawHeader(fb, title, sel, kNumPhrases, status.cvOffset, right.str());
+    drawHeader(fb, title, sel, b.numPhrases(), status.cvOffset, right.str());
     if (mode == Mode::Turing) renderTuringLoop(fb, status);
     if (phrase.length <= 0) return;
 
@@ -222,7 +231,7 @@ void Ui::renderPhraseMode(Framebuffer& fb, const UiStatus& status) const {
     constexpr int kLeft = 1, kRight = W - 1;
     int x = kLeft, line = 0;
     for (int i = 0; i < n; ++i) {
-        const int w = Framebuffer::textWidth(kWords[phrase.words[i]].name);
+        const int w = Framebuffer::textWidth(b.wordName(phrase.words[i]));
         if (x > kLeft && x + w > kRight) {
             x = kLeft;
             ++line;
@@ -240,7 +249,7 @@ void Ui::renderPhraseMode(Framebuffer& fb, const UiStatus& status) const {
     for (int i = 0; i < n; ++i) {
         const int l = lines[i] - first;
         if (l < 0 || l >= kLines) continue;
-        const char* word = kWords[phrase.words[i]].name;
+        const char* word = b.wordName(phrase.words[i]);
         const int y = kTop + l * kLineHeight;
         const int w = Framebuffer::textWidth(word);
         if (i == spoken) {

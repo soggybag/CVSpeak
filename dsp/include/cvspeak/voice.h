@@ -22,8 +22,8 @@ struct VoiceInputs {
     const float* carrier = nullptr;  // n samples of external excitation (~±1), or null if unpatched
     float blend = 1.f;       // with a carrier: 0 = internal buzz, 1 = carrier only
     Mode mode = Mode::Word;
-    int word = 0;            // Word mode: index into kWords, latched on trig
-    int phrase = 0;          // Phrase / Scan / Turing modes: index into kPhrases
+    int word = 0;            // Word mode: index into the bank's words, latched on trig
+    int phrase = 0;          // Phrase / Scan / Turing modes: index into the bank's phrases
     int position = 0;        // Scan mode: word position in the phrase (wraps)
     float change = 0.f;      // Turing mode: 0 = locked loop .. 1 = random every step
     int length = 8;          // Turing mode: loop length in steps, 2..16
@@ -39,6 +39,11 @@ struct VoiceOutputs {
 class Voice {
 public:
     void setSampleRate(float sampleRate);
+
+    // The words and phrases to speak (the built-in bank by default). Stops
+    // the current word, so the old bank may be freed once this returns.
+    void setBank(const Bank* bank);
+    const Bank& bank() const { return *bank_; }
 
     // Render n samples into out, limited to [-1, 1]. Events in `in` apply at sample 0.
     void process(const VoiceInputs& in, float* out, int n, VoiceOutputs& outs);
@@ -80,6 +85,7 @@ private:
     float frac_ = 0.f;
     float s0_ = 0.f, s1_ = 0.f;      // last two synth samples
     int word_ = -1;
+    const Bank* bank_ = &Bank::builtin();
 };
 
 }  // namespace cvspeak

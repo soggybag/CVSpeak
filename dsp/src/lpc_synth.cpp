@@ -51,7 +51,8 @@ uint32_t LpcSynth::random() {
 }
 
 void LpcSynth::start(const LpcWord& word) {
-    word_ = &word;
+    active_ = true;
+    medianPeriod_ = word.medianPeriod;
     reader_ = lpc::BitReader(word.data, word.bytes);
     reader_.setBitFlip(bitFlipThreshold_, random());  // a different glitch every time
     lattice_.reset();
@@ -65,7 +66,7 @@ void LpcSynth::start(const LpcWord& word) {
     decodeNext();
     cur_ = next_;
     if (nextIsStop_) {
-        word_ = nullptr;
+        active_ = false;
         return;
     }
     decodeNext();
@@ -135,7 +136,7 @@ void LpcSynth::decodeNext() {
 
 float LpcSynth::tick(bool& ended) {
     ended = false;
-    if (!word_) return 0.f;
+    if (!active_) return 0.f;
 
     const float a = t_;
     float k[lpc::kOrder];
@@ -156,7 +157,7 @@ float LpcSynth::tick(bool& ended) {
         } else {
             period = cur_.voiced ? cur_.period : next_.period;
         }
-        const float ratio = word_->medianPeriod / period;  // > 1 above the word's median
+        const float ratio = medianPeriod_ / period;  // > 1 above the word's median
         float hz = pitchHz_ * std::exp2(intonation_ * std::log2(ratio));
         hz = hz < kMinHz ? kMinHz : (hz > kMaxHz ? kMaxHz : hz);
         const float periodSamples = rate_ / hz;
@@ -196,7 +197,7 @@ float LpcSynth::tick(bool& ended) {
         t_ -= 1.f;
         if (nextIsStop_) {
             ended = true;
-            word_ = nullptr;
+            active_ = false;
             break;
         }
         // Bend stutter: replay the current frame instead of advancing.

@@ -1,4 +1,5 @@
 // Unity build of the shared DSP core (dsp/src). Add new core .cpp files here.
+#include "../dsp/src/bank.cpp"
 #include "../dsp/src/framebuffer.cpp"
 #include "../dsp/src/lpc_analysis.cpp"
 #include "../dsp/src/lpc_format.cpp"

@@ -54,6 +54,13 @@ void Voice::setSampleRate(float sampleRate) {
     setFormant(1.f);
 }
 
+void Voice::setBank(const Bank* bank) {
+    bank_ = bank ? bank : &Bank::builtin();
+    sequencer_.setBank(bank_);
+    synth_.stop();
+    word_ = -1;
+}
+
 void Voice::setFormant(float ratio) {
     if (std::fabs(ratio - formantRatio_) < 1e-4f) return;
     formantRatio_ = ratio;
@@ -69,7 +76,7 @@ void Voice::process(const VoiceInputs& in, float* out, int n, VoiceOutputs& outs
 
     if (in.reset) sequencer_.reset();
     if (in.mode == Mode::Scan) sequencer_.cue(in.phrase, in.position);  // for the display
-    if (in.trig && kNumWords > 0) {
+    if (in.trig && bank_->numWords() > 0) {
         int w = in.word;
         switch (in.mode) {
             case Mode::Word: break;
@@ -78,9 +85,9 @@ void Voice::process(const VoiceInputs& in, float* out, int n, VoiceOutputs& outs
             case Mode::Turing: w = sequencer_.turing(in.phrase, in.change, in.length); break;
         }
         if (w >= 0) {
-            if (w >= kNumWords) w = kNumWords - 1;
+            if (w >= bank_->numWords()) w = bank_->numWords() - 1;
             word_ = w;
-            synth_.start(kWords[w]);  // cuts off the current word
+            synth_.start(bank_->word(w));  // cuts off the current word
         }
     }
 

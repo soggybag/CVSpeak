@@ -6,6 +6,7 @@
 #include <cstring>
 #include <vector>
 
+#include "cvspeak/bank.h"
 #include "cvspeak/lpc_analysis.h"
 #include "cvspeak/lpc_format.h"
 #include "cvspeak/lpc_synth.h"
@@ -498,9 +499,10 @@ static void testPhraseDataIsValid() {
 static const uint16_t kAbc[] = {5, 6, 7};
 static const uint16_t kXy[] = {1, 2};
 static const Phrase kTestPhrases[] = {{"A B C", kAbc, 3}, {"X Y", kXy, 2}};
+static const Bank kTestBank = Bank::fromArrays(nullptr, 0, kTestPhrases, 2);
 
 static void testSequencerAdvancesAndWraps() {
-    PhraseSequencer seq(kTestPhrases, 2);
+    PhraseSequencer seq(&kTestBank);
     CHECK(seq.phrase() == -1);
     CHECK(seq.next(0) == 5);
     CHECK(seq.spokenPosition() == 0);
@@ -512,7 +514,7 @@ static void testSequencerAdvancesAndWraps() {
 }
 
 static void testSequencerReset() {
-    PhraseSequencer seq(kTestPhrases, 2);
+    PhraseSequencer seq(&kTestBank);
     seq.next(0);
     seq.next(0);
     seq.reset();
@@ -522,7 +524,7 @@ static void testSequencerReset() {
 }
 
 static void testSequencerPhraseChangeStartsFromTop() {
-    PhraseSequencer seq(kTestPhrases, 2);
+    PhraseSequencer seq(&kTestBank);
     seq.next(0);
     seq.next(0);
     CHECK(seq.next(1) == 1);  // new phrase starts at its first word
@@ -534,7 +536,7 @@ static void testSequencerPhraseChangeStartsFromTop() {
 // Phrase mode end to end through Voice, including RESET + TRIG in the same
 // block (clock and reset on one step): reset applies first, so word 1 speaks.
 static void testScanMode() {
-    PhraseSequencer seq(kTestPhrases, 2);
+    PhraseSequencer seq(&kTestBank);
     CHECK(seq.scan(0, 0) == 5);
     CHECK(seq.scan(0, 2) == 7);
     CHECK(seq.spokenPosition() == 2);
@@ -547,7 +549,7 @@ static void testScanMode() {
 
 static void testTuringLockedLoopRepeats() {
     for (int len : {2, 5, 8, 16}) {
-        PhraseSequencer seq(kTestPhrases, 2);
+        PhraseSequencer seq(&kTestBank);
         seq.seed(12345u + len);
         std::vector<int> first;
         for (int i = 0; i < len; ++i) first.push_back(seq.turing(0, 0.f, len));
@@ -582,7 +584,8 @@ static void testTuringFullChangeIsRandom() {
     static uint16_t pool[12];
     for (int i = 0; i < 12; ++i) pool[i] = static_cast<uint16_t>(i);
     const Phrase big[] = {{"pool", pool, 12}};
-    PhraseSequencer seq(big, 1);
+    const Bank bigBank = Bank::fromArrays(nullptr, 0, big, 1);
+    PhraseSequencer seq(&bigBank);
     seq.seed(7u);
     int seen[12] = {};
     int repeatsOfLoop = 0;
@@ -600,22 +603,22 @@ static void testResolveSelection() {
     s.phrase = 1;
     s.change = 0.4f;
     s.mode = Mode::Word;
-    Selection r = resolveSelection(s, 2, 2.f / 12.f);
+    Selection r = resolveSelection(Bank::builtin(), s, 2, 2.f / 12.f);
     CHECK(r.selected == 5 && r.cvOffset == 2);
     s.mode = Mode::Phrase;
-    r = resolveSelection(s, 1, 1.f / 12.f);
+    r = resolveSelection(Bank::builtin(), s, 1, 1.f / 12.f);
     CHECK(r.selected == wrapIndex(2, kNumPhrases) && r.cvOffset == 1);
     s.mode = Mode::Scan;
-    r = resolveSelection(s, 4, 4.f / 12.f);
+    r = resolveSelection(Bank::builtin(), s, 4, 4.f / 12.f);
     CHECK(r.selected == 1 && r.position == 4 && r.cvOffset == 0);  // CV moves the word, not the phrase
     s.mode = Mode::Turing;
-    r = resolveSelection(s, 0, 0.f);
+    r = resolveSelection(Bank::builtin(), s, 0, 0.f);
     CHECK(std::fabs(r.change - 0.4f) < 1e-6f && r.selected == 1);
-    r = resolveSelection(s, 0, 2.5f);
+    r = resolveSelection(Bank::builtin(), s, 0, 2.5f);
     CHECK(std::fabs(r.change - 0.9f) < 1e-6f);  // 5 V = full range
-    r = resolveSelection(s, 0, 10.f);
+    r = resolveSelection(Bank::builtin(), s, 0, 10.f);
     CHECK(r.change == 1.f);
-    r = resolveSelection(s, 0, -5.f);
+    r = resolveSelection(Bank::builtin(), s, 0, -5.f);
     CHECK(r.change == 0.f);
 }
 
@@ -875,6 +878,129 @@ static void testUiRendersAllStates() {
     CHECK(fb.pixel(0, 9));  // menu header rule
 }
 
+// ---- Bank images --------------------------------------------------------------
+
+// The built-in vocabulary written as an image reads back identically.
+static void testBankRoundTrip() {
+    const Bank& src = Bank::builtin();
+    const std::vector<uint8_t> img = writeBank(src);
+    CHECK(!img.empty() && img.size() % 4 == 0);
+    Bank b;
+    CHECK(Bank::open(img.data(), img.size(), b) == BankStatus::Ok);
+    CHECK(b.isImage() && b.imageSize() == img.size());
+    CHECK(b.numWords() == src.numWords() && b.numPhrases() == src.numPhrases());
+    for (int i = 0; i < src.numWords(); ++i) {
+        const LpcWord a = src.word(i), c = b.word(i);
+        CHECK(std::strcmp(a.name, c.name) == 0);
+        CHECK(a.bytes == c.bytes && a.frames == c.frames && a.medianPeriod == c.medianPeriod);
+        CHECK(std::memcmp(a.data, c.data, a.bytes) == 0);
+    }
+    for (int i = 0; i < src.numPhrases(); ++i) {
+        const Phrase a = src.phrase(i), c = b.phrase(i);
+        CHECK(std::strcmp(a.text, c.text) == 0 && a.length == c.length);
+        for (int k = 0; k < a.length; ++k) CHECK(a.words[k] == c.words[k]);
+    }
+    CHECK(b.findWord("HELLO") == src.findWord("HELLO") && b.findWord("HELLO") >= 0);
+    CHECK(b.findWord("NOT A WORD") == -1);
+    CHECK(b.findPhrase(src.phrase(1).text) == 1);
+    // A region larger than the image (a whole flash area) is fine.
+    std::vector<uint8_t> region(img);
+    region.resize(img.size() + 4096, 0xFF);
+    CHECK(Bank::open(region.data(), region.size(), b) == BankStatus::Ok);
+}
+
+// Damaged or foreign data is rejected, never read out of bounds.
+static void testBankRejectsBadImages() {
+    const std::vector<uint8_t> good = writeBank(Bank::builtin());
+    Bank b;
+    CHECK(Bank::open(good.data(), 10, b) == BankStatus::TooSmall);
+    CHECK(Bank::open(good.data(), good.size() - 1, b) == BankStatus::TooSmall);
+    std::vector<uint8_t> erased(4096, 0xFF);  // blank flash
+    CHECK(Bank::open(erased.data(), erased.size(), b) == BankStatus::BadMagic);
+    CHECK(b.empty());  // unchanged on failure
+
+    std::vector<uint8_t> v = good;
+    v[4] = 2;  // future version
+    CHECK(Bank::open(v.data(), v.size(), b) == BankStatus::BadVersion);
+    // Every single-bit flip after the CRC field is caught.
+    int caught = 0, tried = 0;
+    for (size_t i = 16; i < good.size(); i += 7) {
+        v = good;
+        v[i] ^= 0x10;
+        ++tried;
+        caught += Bank::open(v.data(), v.size(), b) != BankStatus::Ok;
+    }
+    CHECK(caught == tried);
+
+    // A bad offset with a matching CRC (a buggy writer) is still caught.
+    auto resign = [](std::vector<uint8_t>& x) {
+        const uint32_t c = crc32(x.data() + 16, x.size() - 16);
+        for (int i = 0; i < 4; ++i) x[12 + i] = static_cast<uint8_t>(c >> (8 * i));
+    };
+    v = good;
+    v[32 + 4] = 0xF0; v[32 + 5] = 0xFF; v[32 + 6] = 0xFF;  // word 0 data offset far outside
+    resign(v);
+    CHECK(Bank::open(v.data(), v.size(), b) == BankStatus::BadWord);
+    v = good;
+    const uint32_t phraseTable = v[24] | (v[25] << 8) | (v[26] << 16) | (v[27] << 24);
+    const uint32_t list = v[phraseTable + 4] | (v[phraseTable + 5] << 8) | (v[phraseTable + 6] << 16) |
+                          (v[phraseTable + 7] << 24);
+    v[list] = 0xFF; v[list + 1] = 0xFF;  // word index 65535
+    resign(v);
+    CHECK(Bank::open(v.data(), v.size(), b) == BankStatus::BadPhrase);
+
+    CHECK(crc32(reinterpret_cast<const uint8_t*>("123456789"), 9) == 0xCBF43926u);  // standard check value
+}
+
+// Voice and UI work on a loaded bank, and switching banks is safe mid-word.
+static void testVoiceAndUiUseLoadedBank() {
+    // A two-word bank: HELLO and ZERO from the built-in vocabulary, one phrase.
+    const Bank& bi = Bank::builtin();
+    const LpcWord words[] = {bi.word(bi.findWord("HELLO")), bi.word(bi.findWord("ZERO"))};
+    static const uint16_t list[] = {1, 0, 1};
+    const Phrase phrases[] = {{"ZERO HELLO ZERO", list, 3}};
+    const std::vector<uint8_t> img = writeBank(Bank::fromArrays(words, 2, phrases, 1));
+    Bank b;
+    CHECK(Bank::open(img.data(), img.size(), b) == BankStatus::Ok);
+
+    Voice v;
+    v.setSampleRate(kRate);
+    std::vector<float> out(256);
+    VoiceOutputs o;
+    VoiceInputs in;
+    in.trig = true;
+    in.word = 0;
+    v.process(in, out.data(), 256, o);  // speaking a built-in word
+    CHECK(v.speaking());
+    v.setBank(&b);
+    CHECK(!v.speaking() && v.currentWord() == -1);  // stopped: the old bank may go
+    in.mode = Mode::Phrase;
+    in.phrase = 0;
+    v.process(in, out.data(), 256, o);
+    CHECK(v.currentWord() == 1);
+    v.process(in, out.data(), 256, o);
+    CHECK(v.currentWord() == 0);
+    in.word = 99;  // out of range for this bank: clamps
+    in.mode = Mode::Word;
+    v.process(in, out.data(), 256, o);
+    CHECK(v.currentWord() == 1);
+
+    Ui ui;
+    ui.settings().word = 40;
+    ui.settings().phrase = 7;
+    ui.setBank(&b);
+    CHECK(ui.settings().word == 0 && ui.settings().phrase == 0);  // 40 % 2, 7 % 1
+    Framebuffer fb;
+    UiStatus st;
+    ui.render(fb, st);
+    ui.settings().mode = Mode::Phrase;
+    ui.render(fb, st);
+    const Selection sel = resolveSelection(b, ui.settings(), 3, 0.25f);
+    CHECK(sel.selected == 0);  // one phrase: every offset wraps to it
+    v.setBank(nullptr);        // back to built-in
+    CHECK(&v.bank() == &Bank::builtin());
+}
+
 int main() {
     struct {
         const char* name;
@@ -917,6 +1043,9 @@ int main() {
         {"UI navigation", testUiNavigation},
         {"SEL CV hysteresis", testSelectCvHysteresis},
         {"UI renders all states", testUiRendersAllStates},
+        {"bank image round-trip", testBankRoundTrip},
+        {"bank rejects bad images", testBankRejectsBadImages},
+        {"voice and UI use a loaded bank", testVoiceAndUiUseLoadedBank},
     };
     for (auto& t : tests) {
         const int before = g_failures;

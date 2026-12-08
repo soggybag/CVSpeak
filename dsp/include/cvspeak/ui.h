@@ -19,8 +19,8 @@ namespace cvspeak {
 
 struct Settings {
     Mode mode = Mode::Word;
-    int word = 0;             // selection in Word mode (index into kWords)
-    int phrase = 0;           // selection in Phrase mode (index into kPhrases)
+    int word = 0;             // selection in Word mode (index into the bank's words)
+    int phrase = 0;           // selection in Phrase mode (index into the bank's phrases)
     float chirp = 0.5f;       // excitation character
     float change = 0.f;       // Turing: CHANGE with nothing patched (SEL CV adds to it)
     int length = 8;           // Turing: loop length, 2..16 steps
@@ -37,14 +37,14 @@ struct Selection {
     int position = 0;         // Scan
     float change = 0.f;       // Turing, 0..1
 };
-Selection resolveSelection(const Settings& s, int cvOffset, float cvVolts);
+Selection resolveSelection(const Bank& bank, const Settings& s, int cvOffset, float cvVolts);
 
 // What the voice is doing, for the screens. Filled in by the wrapper.
 struct UiStatus {
     int selected = 0;         // item the next TRIG uses: selection + SEL CV, wrapped
     int cvOffset = 0;         // SEL CV offset in items
     bool speaking = false;
-    int speakingWord = -1;    // word being spoken (index into kWords)
+    int speakingWord = -1;    // word being spoken (index into the bank's words)
     int seqPhrase = -1;       // the phrase sequencer's state
     int spokenPos = -1;
     int nextPos = 0;          // -1 = not known (Turing)
@@ -69,6 +69,11 @@ public:
     // different vocabulary).
     void clampSettings();
 
+    // The bank the screens show (the built-in bank by default). Clamps the
+    // selections into the new bank.
+    void setBank(const Bank* bank);
+    const Bank& bank() const { return *bank_; }
+
     Screen screen() const { return screen_; }
     int cursor() const { return cursor_; }
     bool editing() const { return editing_; }
@@ -86,6 +91,7 @@ private:
     Screen screen_ = Screen::Main;
     int cursor_ = 0;
     bool editing_ = false;
+    const Bank* bank_ = &Bank::builtin();
 };
 
 }  // namespace cvspeak

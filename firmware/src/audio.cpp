@@ -46,6 +46,7 @@ PIO pio = pio0;
 uint sm = 0;
 #endif
 cvspeak::Voice voice;
+const cvspeak::Bank* g_bank = nullptr;
 
 [[maybe_unused]] int16_t toPcm(float x) {
     const float s = x * 32767.f;
@@ -54,6 +55,7 @@ cvspeak::Voice voice;
 
 void core1Main() {
     voice.setSampleRate(kSampleRate);
+    voice.setBank(g_bank);
     voice.seed(get_rand_32());  // a different Turing loop at each power-up
 
     bool trigWas = false, resetWas = false;
@@ -150,7 +152,8 @@ void core1Main() {
 
 }  // namespace
 
-void start() {
+void start(const cvspeak::Bank* bank) {
+    g_bank = bank;
     for (unsigned p : {pins::kGateTrig, pins::kGateReset}) {
         gpio_init(p);
         gpio_set_dir(p, GPIO_IN);

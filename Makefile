@@ -26,6 +26,8 @@
 #   make schematic     regenerate hardware/CVSpeak.kicad_sch from hardware/scripts/build_sch.py, then run ERC
 #   make words         regenerate dsp/src/words_generated.cpp from tools/words.txt + phrases.txt (macOS)
 #   make phrases       regenerate dsp/src/phrases_generated.cpp from tools/phrases.txt
+#   make bank          write the built-in vocabulary as build/builtin.cvbank + build/builtin-bank.uf2
+#                      (bank format: dsp/include/cvspeak/bank.h; build/desktop/bank_tool info FILE lists one)
 
 # ---- VCV Rack plugin ---------------------------------------------------------
 
@@ -72,9 +74,9 @@ ENCODER_SRC := dsp/src/lpc_format.cpp dsp/src/lpc_analysis.cpp
 RACK_USER_DIR_MAC ?= $(HOME)/Library/Application Support/Rack2
 RACK_PLUGINS := $(RACK_USER_DIR_MAC)/plugins-mac-arm64
 
-.PHONY: desktop test render screens panel panel-preview schematic firmware firmware-breadboard words phrases vcv vcv-install vcv-link
+.PHONY: bank desktop test render screens panel panel-preview schematic firmware firmware-breadboard words phrases vcv vcv-install vcv-link
 
-desktop: $(DESKTOP)/tests $(DESKTOP)/render $(DESKTOP)/lpc_encode $(DESKTOP)/ui_preview
+desktop: $(DESKTOP)/tests $(DESKTOP)/render $(DESKTOP)/lpc_encode $(DESKTOP)/ui_preview $(DESKTOP)/bank_tool
 
 $(DESKTOP)/tests: tests/test_main.cpp $(DSP_SRC) $(DSP_HDR)
 	@mkdir -p $(@D)
@@ -88,6 +90,10 @@ $(DESKTOP)/ui_preview: tools/ui_preview.cpp $(DSP_SRC) $(DSP_HDR)
 	@mkdir -p $(@D)
 	$(DESKTOP_CXX) $(DESKTOP_CXXFLAGS) -o $@ tools/ui_preview.cpp $(DSP_SRC)
 
+$(DESKTOP)/bank_tool: tools/bank_tool.cpp $(DSP_SRC) $(DSP_HDR)
+	@mkdir -p $(@D)
+	$(DESKTOP_CXX) $(DESKTOP_CXXFLAGS) -o $@ tools/bank_tool.cpp $(DSP_SRC)
+
 $(DESKTOP)/lpc_encode: tools/lpc_encode.cpp tools/wav.h $(ENCODER_SRC) $(DSP_HDR)
 	@mkdir -p $(@D)
 	$(DESKTOP_CXX) $(DESKTOP_CXXFLAGS) -o $@ tools/lpc_encode.cpp $(ENCODER_SRC)
@@ -100,6 +106,10 @@ render: $(DESKTOP)/render
 
 screens: $(DESKTOP)/ui_preview
 	./$(DESKTOP)/ui_preview
+
+bank: $(DESKTOP)/bank_tool
+	./$(DESKTOP)/bank_tool build build/builtin.cvbank
+	./$(DESKTOP)/bank_tool uf2 build/builtin.cvbank build/builtin-bank.uf2
 
 # Word indices can shift when the vocabulary changes, so phrases are rebuilt too.
 words: $(DESKTOP)/lpc_encode tools/words.txt tools/phrases.txt tools/make_words.sh tools/make_phrases.py
