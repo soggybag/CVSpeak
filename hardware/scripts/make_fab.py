@@ -89,6 +89,9 @@ try:
         die('jlc_bom_cpl failed:\n' + r.stdout + r.stderr)
     print('BOM/CPL:  ' + out[0])
     hand = [eval(l[5:]) for l in out if l.startswith('hand ')]
+    for l in out:
+        if l.startswith(('rotation corrections', 'NO ROTATION DATA', 'CHECK:')):
+            print('          ' + l)
 
     # 4. checks on the CPL
     rows = list(csv.reader(open(os.path.join(OUT, 'positions.csv'), encoding='utf-8-sig')))[1:]
