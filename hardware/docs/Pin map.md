@@ -18,7 +18,7 @@ The Pico 2 brings out GPIO0–22 and 26–28. GPIO23–25 and 29 are used on the
 | GP7 | 10 | ENC_B | Encoder B, internal pull-up |
 | GP8 | 11 | GATE_TRIG | TRIG gate (inverted, MMBT3904) |
 | GP9 | 12 | GATE_RESET | RESET gate (inverted) |
-| GP10 | 14 | EOW_OUT | → ×2.8 stage → 0/9.2 V, 5–10 ms pulse |
+| GP10 | 14 | EOW_OUT | → ×3.0 stage → 0/9.9 V, 5–10 ms pulse |
 | GP11 | 15 | LED_SPEAK | SPEAKING LED (about 2 mA) |
 | GP12 | 16 | MUX_S0 | Select bit 0, both 74HC4051s |
 | GP13 | 17 | MUX_S1 | Select bit 1 |
@@ -31,7 +31,7 @@ The Pico 2 brings out GPIO0–22 and 26–28. GPIO23–25 and 29 are used on the
 | GP20 | 26 | SPARE_20 | Spare, to a test pad |
 | GP21 | 27 | CODEC_MCLK | GPOUT0 = 12 MHz from XOSC → ES8388 MCLK (USB mode, Fs = 48 kHz) |
 | GP22 | 29 | SPARE_22 | Spare, to a test pad |
-| GP26 | 31 | ADC_VOCT | ADC0: V/OCT (±5 V, 0.1 % stage, no mux) |
+| GP26 | 31 | ADC_VOCT | ADC0: V/OCT (±5 V, 1 % stage, calibrated, no mux) |
 | GP27 | 32 | ADC_MUX_A | ADC1: mux A common |
 | GP28 | 34 | ADC_MUX_B | ADC2: mux B common |
 | – | 35 | ADC_VREF | Driven from 3V3A |
@@ -68,7 +68,7 @@ The Pico 2 brings out GPIO0–22 and 26–28. GPIO23–25 and 29 are used on the
 
 ## Signal conventions for firmware
 
-- **CV inputs are inverted:** +10 V reads about 0 V and −10 V about 3.3 V, with 0 V near mid-scale. V/OCT does the same over ±5 V. Calibrate per jack (two points); V/OCT needs it.
+- **CV inputs are inverted:** ADC = 1.68 − 0.12 × CV, so +10 V reads 0.48 V and −10 V 2.88 V (since 2026-12-08; was 1.65 − 0.165 × CV). V/OCT: ADC = 1.65 − 0.33 × V, ±5 V → 3.3..0 V. Calibrate per jack (two points); V/OCT needs it.
 - Pots read 0 V fully counter-clockwise and 3V3A fully clockwise.
 - Gates are inverted: the GPIO reads low while the gate is high.
 - Read the buttons on the mux as digital: below 1 V = pressed. Debounce in firmware.

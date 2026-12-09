@@ -18,9 +18,10 @@ constexpr float kVref = 3.3f;
 constexpr float kAdcScale = kVref / 4096.f;
 
 // Nominal input stages (hardware/docs/Pin map.md); replace with calibration.
-// CV:    ADC volts = 1.65 - 0.165 * jack volts   (+/-10 V)
-// V/OCT: ADC volts = 1.65 - 0.33  * jack volts   (+/-5 V)
-constexpr float kCvBias = 1.65f, kCvGain = 0.165f, kVoctGain = 0.33f;
+// CV:    ADC volts = 1.68 - 0.12 * jack volts   (+/-10 V -> 2.88..0.48 V; 100k / 12k, bias 3V3A x 10k / 22k
+//        x 1.12; was 1.65 - 0.165 with 16k, changed 2026-12-08 to use JLC Basic parts)
+// V/OCT: ADC volts = 1.65 - 0.33 * jack volts    (+/-5 V)
+constexpr float kCvBias = 1.68f, kCvGain = 0.12f, kVoctBias = 1.65f, kVoctGain = 0.33f;
 
 constexpr float kButtonThreshold = 1.0f;   // mux buttons: below this = pressed
 constexpr float kPotSmoothing = 0.1f;      // one-pole, per 1 ms scan
@@ -47,7 +48,7 @@ float readAdc(unsigned input) {
     return static_cast<float>(adc_read()) * kAdcScale;
 }
 
-float cvVolts(float adcVolts, float gain) { return (kCvBias - adcVolts) / gain; }
+float cvVolts(float adcVolts, float gain, float bias = kCvBias) { return (bias - adcVolts) / gain; }
 
 void smooth(float& state, float target, float k) { state += (target - state) * k; }
 #endif
@@ -130,7 +131,7 @@ void scan(Readings& r) {
 
     float sum = 0.f;
     for (int i = 0; i < kVoctSamples; ++i) sum += readAdc(pins::kAdcInVoct);
-    smooth(r.voct, cvVolts(sum / kVoctSamples, kVoctGain), kCvSmoothing);
+    smooth(r.voct, cvVolts(sum / kVoctSamples, kVoctGain, kVoctBias), kCvSmoothing);
 #endif
 }
 

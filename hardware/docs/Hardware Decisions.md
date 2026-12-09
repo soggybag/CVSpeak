@@ -224,3 +224,26 @@ DRC after the fixes: the same counts as before (accepted courtyard items and sil
 **At order time:** `make_fab.py` writes KiCad rotations with no per-part correction. In JLC's placement preview, check pin 1 of every IC (U2–U9), the diodes (D1–D10) and Q1–Q2. Note that JLC's own ES8388 footprint has pin 1 on a different side from KiCad's (rotated 90°).
 
 **Powered from USB only** (module out of the rack, e.g. installing banks): 3V3A is unpowered and its LDO's 150 Ω discharge pulls ADC_VREF, which the Pico feeds from 3V3 through its 200 Ω, to about 1.4 V. That's harmless (about 9 mA), but the codec and the controls won't read correctly without rack power.
+
+## 2026-12-08: front panel pre-order check
+
+- All 20 holes match their parts on the main board (0.000 mm), checked against each footprint's own shaft circle, not the shared layout table. The OLED window is the lit area plus 0.5 mm, inside the glass. The outline is 70.8 × 128.5; the slots are centred on x 7.5 / 63.38, y 3.0 / 125.5. Every label sits over the right part. Knobs, nuts and caps clear the rail screws.
+- **Footer enlarged from 1.6 to 1.8 mm** (`build_panel.py`): at 1.6 its lowercase strokes failed KiCad's TrueType stroke-weight check, a JLC 0.15 mm silk risk. Palimpsest's 1.8 mm footer is clean. The panel DRC is now 0 violations; only F.Silkscreen changed.
+- Cosmetic, left as is: the FORMANT label's right end is 0.49 mm from the BACK button hole (the rule is 0.3). The SPEAKING LED has no label.
+- `build_panel.py` empties `top_level_sheets` in `Front-Panel.kicad_pro`; restore it after a rebuild.
+
+## 2026-12-08: JLC rotations
+
+At upload, JLC's preview needed: Q1–2, D4–8 and U9 rotated 180°; U2–U8 rotated 90° CW; L1 was correct. The CPL now carries these corrections automatically: `_tools/jlc_bom_cpl.py` compares pin 1 of each footprint with pin 1 of JLC's footprint for the LCSC part (`_tools/jlc_rotations.json`, from the JLCEDA / EasyEDA library). The regenerated `positions.csv` matches every hand correction; nothing else moved.
+
+## 2026-12-08: Basic JLC parts instead of four Extended resistors
+
+JLC's quote charged about $3 for each of 12 Extended part types. Four were resistors, and they're now Basic values already on the BOM (no layout change):
+
+| Was (Extended) | Now (Basic) | Effect |
+|---|---|---|
+| 16k CV feedback (R20, R23, R26, R29) and CV bias top (R15); R16 12k | 12k (R15, R20, R23, R26, R29); R16 10k | CV stage: ADC = 1.68 − 0.12 × CV, so ±10 V → 0.48..2.88 V (was 1.65 − 0.165 × CV, 0.04..3.24 V). About 25 ADC codes per SEL word step. `firmware/src/controls.cpp` updated (separate V/OCT bias). |
+| 18k EOW gain (R42) | 20k | EOW ×3.0 → 9.9 V (was 9.2 V). The TL074 swings to about 10.5 V on +12 V. |
+| 100k 0.1 % (R31), 33k 0.1 % (R32) | 100k 1 % (C149504), 33k 1 % (C17633) | V/OCT gets a two-point calibration in flash anyway, which removes the gain error. Thin-film tempco is lost (thick film is ±100 ppm/°C). |
+
+The schematic was edited in place (regenerating it would give every symbol a new UUID and break the board link); `build_sch.py` carries the same values. ERC 0, DRC unchanged, parity clean, BOM 31 → 27 lines. Still Extended: BAT54S, the SRN4018 inductor, TL074, OPA1678, 74HC4051 (Basic alternatives to look for), and the ES8388, AP63205, TPS7A2033 (none).

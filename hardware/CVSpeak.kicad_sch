@@ -13664,7 +13664,7 @@
 		)
 		(uuid "7c786bee-fda2-47f6-a095-bda799693162")
 	)
-	(text "CV INPUTS: +-10 V -> 3.3..0 V (inverting); V/OCT +-5 V at 0.1 % to its own ADC pin"
+	(text "CV INPUTS: +-10 V -> 3.3..0 V (inverting); V/OCT +-5 V (1 %, calibrated) to its own ADC pin"
 		(exclude_from_sim no)
 		(at 11.43 156.21 0)
 		(effects
@@ -13676,7 +13676,7 @@
 		)
 		(uuid "ce86ba41-9355-4226-9bae-aac2d6c54fda")
 	)
-	(text "CV_BIAS = 3V3A x 12k / 28k = 1.41 V"
+	(text "CV_BIAS = 3V3A x 10k / 22k = 1.50 V"
 		(exclude_from_sim no)
 		(at 20.32 186.69 0)
 		(effects
@@ -22545,7 +22545,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "16k"
+		(property "Value" "12k"
 			(at 22.86 170.18 0)
 			(effects
 				(font
@@ -22581,7 +22581,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C17490"
+		(property "LCSC" "C17444"
 			(at 25.4 168.91 0)
 			(hide yes)
 			(effects
@@ -22623,7 +22623,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "12k"
+		(property "Value" "10k"
 			(at 22.86 177.8 0)
 			(effects
 				(font
@@ -22659,7 +22659,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C17444"
+		(property "LCSC" "C17414"
 			(at 25.4 176.53 0)
 			(hide yes)
 			(effects
@@ -23639,7 +23639,7 @@
 				)
 			)
 		)
-		(property "Value" "16k"
+		(property "Value" "12k"
 			(at 116.84 210.82 90)
 			(effects
 				(font
@@ -23665,7 +23665,7 @@
 				)
 			)
 		)
-		(property "Description" "CV gain 0.16"
+		(property "Description" "CV gain 0.12"
 			(at 116.84 205.74 90)
 			(hide yes)
 			(effects
@@ -23674,7 +23674,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C17490"
+		(property "LCSC" "C17444"
 			(at 116.84 205.74 90)
 			(hide yes)
 			(effects
@@ -24302,7 +24302,7 @@
 				)
 			)
 		)
-		(property "Value" "16k"
+		(property "Value" "12k"
 			(at 116.84 233.68 90)
 			(effects
 				(font
@@ -24328,7 +24328,7 @@
 				)
 			)
 		)
-		(property "Description" "CV gain 0.16"
+		(property "Description" "CV gain 0.12"
 			(at 116.84 228.6 90)
 			(hide yes)
 			(effects
@@ -24337,7 +24337,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C17490"
+		(property "LCSC" "C17444"
 			(at 116.84 228.6 90)
 			(hide yes)
 			(effects
@@ -24965,7 +24965,7 @@
 				)
 			)
 		)
-		(property "Value" "16k"
+		(property "Value" "12k"
 			(at 116.84 256.54 90)
 			(effects
 				(font
@@ -24991,7 +24991,7 @@
 				)
 			)
 		)
-		(property "Description" "CV gain 0.16"
+		(property "Description" "CV gain 0.12"
 			(at 116.84 251.46 90)
 			(hide yes)
 			(effects
@@ -25000,7 +25000,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C17490"
+		(property "LCSC" "C17444"
 			(at 116.84 251.46 90)
 			(hide yes)
 			(effects
@@ -25628,7 +25628,7 @@
 				)
 			)
 		)
-		(property "Value" "16k"
+		(property "Value" "12k"
 			(at 116.84 279.4 90)
 			(effects
 				(font
@@ -25654,7 +25654,7 @@
 				)
 			)
 		)
-		(property "Description" "CV gain 0.16"
+		(property "Description" "CV gain 0.12"
 			(at 116.84 274.32 90)
 			(hide yes)
 			(effects
@@ -25663,7 +25663,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C17490"
+		(property "LCSC" "C17444"
 			(at 116.84 274.32 90)
 			(hide yes)
 			(effects
@@ -26150,7 +26150,7 @@
 				)
 			)
 		)
-		(property "Value" "100k 0.1%"
+		(property "Value" "100k"
 			(at 99.06 297.18 90)
 			(effects
 				(font
@@ -26176,7 +26176,7 @@
 				)
 			)
 		)
-		(property "Description" "V/OCT input, 0.1 %"
+		(property "Description" "V/OCT input, 1 % (calibrated)"
 			(at 99.06 292.1 90)
 			(hide yes)
 			(effects
@@ -26185,7 +26185,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C122537"
+		(property "LCSC" "C149504"
 			(at 99.06 292.1 90)
 			(hide yes)
 			(effects
@@ -26291,7 +26291,7 @@
 				)
 			)
 		)
-		(property "Value" "33k 0.1%"
+		(property "Value" "33k"
 			(at 116.84 302.26 90)
 			(effects
 				(font
@@ -26317,7 +26317,7 @@
 				)
 			)
 		)
-		(property "Description" "V/OCT gain 0.33, 0.1 %"
+		(property "Description" "V/OCT gain 0.33, 1 % (calibrated)"
 			(at 116.84 297.18 90)
 			(hide yes)
 			(effects
@@ -26326,7 +26326,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2849182"
+		(property "LCSC" "C17633"
 			(at 116.84 297.18 90)
 			(hide yes)
 			(effects
@@ -28611,7 +28611,7 @@
 				)
 			)
 		)
-		(property "Value" "18k"
+		(property "Value" "20k"
 			(at 294.64 297.18 90)
 			(effects
 				(font
@@ -28637,7 +28637,7 @@
 				)
 			)
 		)
-		(property "Description" "EOW trigger gain x2.8 -> 9.2 V"
+		(property "Description" "EOW trigger gain x3.0 -> 9.9 V"
 			(at 294.64 292.1 90)
 			(hide yes)
 			(effects
@@ -28646,7 +28646,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C17506"
+		(property "LCSC" "C4328"
 			(at 294.64 292.1 90)
 			(hide yes)
 			(effects

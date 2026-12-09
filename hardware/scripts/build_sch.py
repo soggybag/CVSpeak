@@ -19,11 +19,12 @@ Blocks
            OUT: LOUT1 -> 10u -> 20k -> Rf 68k (x-3.4) -> 1k. Full scale 2.83 Vpp -> 9.6 Vpp.
            Carrier detect: J8 TN pulled up to 3V3A through 1M, filtered by 100n, read on mux B X5.
            Unpatched, TN touches the tip, which sits at 0 V through 100k: TN reads ~0.3 V. Patched: 3.3 V.
-  CV IN    SEL, SPEED, FORM, BEND: Palimpsest v0.2 stage, Vout = 1.16 x CV_BIAS - 0.16 x Vin, +-10 V -> 3.24..0.04 V.
-           V/OCT: 0.1 % (100k in, 33k feedback, x-0.33), VOCT_BIAS = 3V3A x 12k / 32k = 1.24 V, so 0 V -> 1.65 V,
+  CV IN    SEL, SPEED, FORM, BEND: inverting, 100k in / 12k feedback, Vout = 1.12 x CV_BIAS - 0.12 x Vin,
+           CV_BIAS = 3V3A x 10k / 22k = 1.50 V: +-10 V -> 0.48..2.88 V (all Basic JLC parts; was 16k / 0.16, 2026-12-08).
+           V/OCT: 1 % (100k in, 33k feedback, x-0.33; two-point calibration removes the gain error; was 0.1 %), VOCT_BIAS = 3V3A x 12k / 32k = 1.24 V, so 0 V -> 1.65 V,
            +-5 V -> 3.3..0 V. Own ADC pin (GP26). 1k + BAT54S clamp on every stage.
   GATES    TRIG, RESET: MMBT3904 inverter, 100k series / 33k to ground (threshold ~2.4 V, as Palimpsest), 1N4148W clamp, 10k pull-up.
-  EOW      GP10 -> non-inverting x2.8 (18k / 10k) -> 0 / 9.2 V -> 1k. 100k pull-down: 0 V while the Pico boots.
+  EOW      GP10 -> non-inverting x3.0 (20k / 10k) -> 0 / 9.9 V -> 1k (was 18k / 9.2 V). 100k pull-down: 0 V while the Pico boots.
   UI       Two 74HC4051 on 3V3A share MUX_S0-2. A: 6 pots, BACK, encoder push. B: 4 CVs, SPEAK, Carrier detect,
            2 spares (100k to ground, test pads). Buttons: 10k pull-up to 3V3A, press = 0 V.
            Encoder A / B: 10k pull-ups + 10n (debounce), direct GPIO. OLED SH1106 SPI, CS tied low. LED 1k.
@@ -45,10 +46,8 @@ FJACK = 'Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles'
 FPOT = 'Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical'
 FBTN = 'CVSpeak:SW_Push_Round_D12mm_P5.00mm_DAIER_TSL-A064'
 # LCSC numbers: from Palimpsest (2026-11-04) unless marked NEW. NEW ones are to check on lcsc.com before the order.
-LR = {'10R': 'C17415', '1k': 'C17513', '4k7': 'C17673', '10k': 'C17414', '12k': 'C17444', '16k': 'C17490', '18k': 'C17506',
+LR = {'10R': 'C17415', '1k': 'C17513', '4k7': 'C17673', '10k': 'C17414', '12k': 'C17444',
       '20k': 'C4328', '33k': 'C17633', '100k': 'C149504',
-      '100k 0.1%': 'C122537',    # YAGEO RT0805BRD07100KL, thin film 25 ppm
-      '33k 0.1%': 'C2849182',    # RESI PTFR0805B33K0P9, thin film 25 ppm
       '68k': 'C17801',           # NEW
       '1M': 'C17514',            # NEW
       '33R': 'C17634'}           # NEW
@@ -296,9 +295,9 @@ W(P(ro, '2'), P('J10', 'T')); s.noconnect(P('J10', 'TN'))
 p = P('J10', 'S'); gnd_left(p)
 
 # ---------------------------------------------------------------- CV INPUTS
-s.box('CV INPUTS: +-10 V -> 3.3..0 V (inverting); V/OCT +-5 V at 0.1 % to its own ADC pin', g(4), g(60), g(82), g(124))
+s.box('CV INPUTS: +-10 V -> 3.3..0 V (inverting); V/OCT +-5 V (1 %, calibrated) to its own ADC pin', g(4), g(60), g(82), g(124))
 x0, y0 = g(10), g(65)
-for k, (top, bot, net, txt) in enumerate((('16k', '12k', 'CV_BIAS', 'CV_BIAS = 3V3A x 12k / 28k = 1.41 V'),
+for k, (top, bot, net, txt) in enumerate((('12k', '10k', 'CV_BIAS', 'CV_BIAS = 3V3A x 10k / 22k = 1.50 V'),
                                           ('20k', '12k', 'VOCT_BIAS', 'VOCT_BIAS = 3V3A x 12k / 32k = 1.24 V'))):
     x = x0 + k * g(30)
     pw('+3.3VA', (x, y0)); Rv(top, x, y0 + 3.81, 'l', d='bias divider'); Rv(bot, x, y0 + 11.43, 'l', d='bias divider')
@@ -314,11 +313,11 @@ for k, (jr, jl, net, u, unit) in enumerate(CV):
     pl, mi, ou = OP(u, 'TL074', unit, X, Y)
     W(pl, (X - 10.16, pl[1]), (X - 10.16, pl[1] - 2.54)); lab('VOCT_BIAS' if prec else 'CV_BIAS', (X - 10.16, pl[1] - 2.54), 'l')
     jack(jr, jl, X - 35.56, Y + 2.54, mirror='x')
-    rin = Rh('100k 0.1%' if prec else '100k', X - 17.78, Y + 2.54, 'b', d='V/OCT input, 0.1 %' if prec else 'CV input')
+    rin = Rh('100k', X - 17.78, Y + 2.54, 'b', d='V/OCT input, 1 % (calibrated)' if prec else 'CV input')
     W(P(jr, 'T'), P(rin, '1')); W(P(rin, '2'), mi)
     p = P(jr, 'S'); W(p, (p[0] + 2.54, p[1])); pw('GND', (p[0] + 2.54, p[1]))
     s.noconnect(P(jr, 'TN'))
-    rf = Rh('33k 0.1%' if prec else '16k', X, Y + 7.62, 'b', d='V/OCT gain 0.33, 0.1 %' if prec else 'CV gain 0.16')
+    rf = Rh('33k' if prec else '12k', X, Y + 7.62, 'b', d='V/OCT gain 0.33, 1 % (calibrated)' if prec else 'CV gain 0.12')
     W((X - 10.16, mi[1]), (X - 10.16, Y + 7.62), P(rf, '1')); W(P(rf, '2'), (X + 10.16, Y + 7.62), (X + 10.16, Y))
     ro = Rh('1k', X + 15.24, Y, 'b', d='ADC series / clamp R')
     W(ou, P(ro, '1'))
@@ -355,7 +354,7 @@ W(pl, (X - 15.24, pl[1]), (X - 17.78, pl[1])); lab('EOW_GPIO', (X - 17.78, pl[1]
 rd = Rv('100k', X - 15.24, pl[1] + 3.81, 'l', d='pull-down: EOW rests at 0 V while the Pico boots'); pw('GND', P(rd, '2'))
 W(mi, (X - 10.16, mi[1]), (X - 10.16, Y + 7.62))
 rg = Rv('10k', X - 10.16, Y + 11.43, 'r', d='EOW gain'); pw('GND', P(rg, '2'))
-rf = Rh('18k', X, Y + 7.62, 'b', d='EOW trigger gain x2.8 -> 9.2 V')
+rf = Rh('20k', X, Y + 7.62, 'b', d='EOW trigger gain x3.0 -> 9.9 V')
 W((X - 10.16, Y + 7.62), P(rf, '1')); W(P(rf, '2'), (X + 10.16, Y + 7.62), (X + 10.16, Y))
 ro = Rh('1k', X + 15.24, Y, 't', d='output series R'); W(ou, P(ro, '1'))
 jack('J9', 'EOW', X + 27.94, Y, rot=180, text=((X + 27.94, Y - 8.89), (X + 27.94, Y - 6.35), None))

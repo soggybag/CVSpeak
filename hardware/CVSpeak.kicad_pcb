@@ -17872,7 +17872,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "16k"
+		(property "Value" "12k"
 			(at 0 -1.65 180)
 			(layer "B.Fab")
 			(uuid "75265867-4f40-4e88-9e5b-b9a97e9c5979")
@@ -17896,7 +17896,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Description" "CV gain 0.16"
+		(property "Description" "CV gain 0.12"
 			(at 0 0 180)
 			(layer "B.Fab")
 			(hide yes)
@@ -17921,7 +17921,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" "C17490"
+		(property "LCSC" "C17444"
 			(at 0 0 180)
 			(layer "B.SilkS")
 			(hide yes)
@@ -18474,7 +18474,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "12k"
+		(property "Value" "10k"
 			(at 0 -1.65 180)
 			(layer "B.Fab")
 			(uuid "7f58d8d6-9b43-44d4-ae92-94a721cb58fb")
@@ -18523,7 +18523,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" "C17444"
+		(property "LCSC" "C17414"
 			(at 0 0 180)
 			(layer "B.SilkS")
 			(hide yes)
@@ -19690,7 +19690,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "33k 0.1%"
+		(property "Value" "33k"
 			(at 0 -1.65 180)
 			(layer "B.Fab")
 			(uuid "9ddada63-4aab-4cf9-a7bf-8b5bab7d3565")
@@ -19714,7 +19714,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Description" "V/OCT gain 0.33, 0.1 %"
+		(property "Description" "V/OCT gain 0.33, 1 % (calibrated)"
 			(at 0 0 180)
 			(layer "B.Fab")
 			(hide yes)
@@ -19739,7 +19739,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" "C2849182"
+		(property "LCSC" "C17633"
 			(at 0 0 180)
 			(layer "B.SilkS")
 			(hide yes)
@@ -22168,7 +22168,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "18k"
+		(property "Value" "20k"
 			(at 0 -1.65 180)
 			(layer "B.Fab")
 			(uuid "fca76b7c-8d16-4032-b973-884dc8efac49")
@@ -22192,7 +22192,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Description" "EOW trigger gain x2.8 -> 9.2 V"
+		(property "Description" "EOW trigger gain x3.0 -> 9.9 V"
 			(at 0 0 180)
 			(layer "B.Fab")
 			(hide yes)
@@ -22217,7 +22217,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" "C17506"
+		(property "LCSC" "C4328"
 			(at 0 0 180)
 			(layer "B.SilkS")
 			(hide yes)
@@ -28359,7 +28359,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "100k 0.1%"
+		(property "Value" "100k"
 			(at 0 -1.65 180)
 			(layer "B.Fab")
 			(uuid "be217aa0-2487-4a1d-8292-21f6664490e5")
@@ -28383,7 +28383,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Description" "V/OCT input, 0.1 %"
+		(property "Description" "V/OCT input, 1 % (calibrated)"
 			(at 0 0 180)
 			(layer "B.Fab")
 			(hide yes)
@@ -28408,7 +28408,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" "C122537"
+		(property "LCSC" "C149504"
 			(at 0 0 180)
 			(layer "B.SilkS")
 			(hide yes)
@@ -28691,7 +28691,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "16k"
+		(property "Value" "12k"
 			(at 0 -1.65 180)
 			(layer "B.Fab")
 			(uuid "81a6df15-d435-47b4-971f-772d84891c4f")
@@ -28715,7 +28715,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Description" "CV gain 0.16"
+		(property "Description" "CV gain 0.12"
 			(at 0 0 180)
 			(layer "B.Fab")
 			(hide yes)
@@ -28740,7 +28740,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" "C17490"
+		(property "LCSC" "C17444"
 			(at 0 0 180)
 			(layer "B.SilkS")
 			(hide yes)
@@ -31228,7 +31228,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "16k"
+		(property "Value" "12k"
 			(at 0 -1.65 270)
 			(layer "B.Fab")
 			(uuid "fdffbbd8-30df-44fb-8b5b-1b662b9ea28c")
@@ -31252,7 +31252,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Description" "CV gain 0.16"
+		(property "Description" "CV gain 0.12"
 			(at 0 0 270)
 			(layer "B.Fab")
 			(hide yes)
@@ -31277,7 +31277,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" "C17490"
+		(property "LCSC" "C17444"
 			(at 0 0 270)
 			(layer "B.SilkS")
 			(hide yes)
@@ -32883,7 +32883,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "16k"
+		(property "Value" "12k"
 			(at 0 -1.65 180)
 			(layer "B.Fab")
 			(uuid "e8c9fa30-0987-4b0d-8f0e-b14274a9cc01")
@@ -32907,7 +32907,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Description" "CV gain 0.16"
+		(property "Description" "CV gain 0.12"
 			(at 0 0 180)
 			(layer "B.Fab")
 			(hide yes)
@@ -32932,7 +32932,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" "C17490"
+		(property "LCSC" "C17444"
 			(at 0 0 180)
 			(layer "B.SilkS")
 			(hide yes)
@@ -33381,7 +33381,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "16k"
+		(property "Value" "12k"
 			(at 0 -1.65 270)
 			(layer "B.Fab")
 			(uuid "02e9af41-679c-494f-bb8f-a3dadda8e227")
@@ -33430,7 +33430,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" "C17490"
+		(property "LCSC" "C17444"
 			(at 0 0 270)
 			(layer "B.SilkS")
 			(hide yes)
