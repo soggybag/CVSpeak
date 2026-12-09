@@ -43,7 +43,7 @@ Decisions made with Mitchell for the first board (dev board v0). The VCV plugin 
 
 | Block | Circuit |
 |---|---|
-| CV inputs | TL074 inverting stage with a bias offset; BAT54S clamp to 0..3V3A. ±10 V → 3.3..0 V. This is Palimpsest's v0.2 stage. |
+| CV inputs | TL074 inverting stage with a bias offset; BAT54S clamp to 0..3V3A. ±10 V → 3.3..0 V. This is Palimpsest's v0.2 stage. Jack TN to GND, so an unpatched input reads 0 V (added 2026-12-09, before v0.1 was ordered). |
 | V/OCT | The same stage with ±5 V → 3.3..0 V and 0.1 % resistors. Direct to ADC0. |
 | Gates (TRIG, RESET) | MMBT3904 inverter: 100k series, 33k to ground (about 2.4 V threshold, as Palimpsest; was 100k / 1.2 V until 2026-11-30), 1N4148W base clamp, 10k pull-up to 3V3. Passes 1 kHz trains. Firmware applies RESET before TRIG in the same tick. |
 | EOW out | GPIO → ×2.8 non-inverting stage → 0 / 9.2 V, then 1k. Firmware makes a **5–10 ms** pulse (VCV uses 1 ms). |
@@ -247,3 +247,16 @@ JLC's quote charged about $3 for each of 12 Extended part types. Four were resis
 | 100k 0.1 % (R31), 33k 0.1 % (R32) | 100k 1 % (C149504), 33k 1 % (C17633) | V/OCT gets a two-point calibration in flash anyway, which removes the gain error. Thin-film tempco is lost (thick film is ±100 ppm/°C). |
 
 The schematic was edited in place (regenerating it would give every symbol a new UUID and break the board link); `build_sch.py` carries the same values. ERC 0, DRC unchanged, parity clean, BOM 31 → 27 lines. Still Extended: BAT54S, the SRN4018 inductor, TL074, OPA1678, 74HC4051 (Basic alternatives to look for), and the ES8388, AP63205, TPS7A2033 (none).
+
+## 2026-12-09: CV jack normals to ground (v0.1, before ordering)
+
+Found while writing the Bytebeat firmware, which copied this CV stage, while v0.1 was still in the JLC cart. Before the fix, the TN lug of J3 V/OCT, J4 SEL, J5 SPEED CV, J6 FORM CV and J7 BEND CV was a no-connect. Unpatched, the tip floats, no current flows through the 100k, and the inverting stage outputs its + input: CV_BIAS 1.50 V (V/OCT: VOCT_BIAS 1.24 V). The firmware's 0 V point is 1.68 V (1.12 × CV_BIAS; V/OCT 1.65 V), so an unpatched CV read **+1.5 V** and an unpatched V/OCT **+1.24 V**. Checked from the netlist and the stage values before changing anything.
+
+| Change | Where |
+|---|---|
+| TN of J3–J7 to GND (wire + GND symbol, replacing the no-connect). Unpatched, the switch ties the tip to ground, so the stage reads a true 0 V; a plug lifts it, so patched inputs are unchanged | `scripts/build_sch.py`, `CVSpeak.kicad_sch` (edited in place, new #PWR157–161) |
+| TN pads of J3–J7 on GND; the In1 GND plane picks them up as through-hole pads (no tracks added) | `CVSpeak.kicad_pcb` |
+
+Left alone: J1 TRIG and J2 RESET (gate inputs: a floating input is already off), J8 CARRIER (its TN is the insertion detect), J9 / J10 (outputs). No firmware change: `kCvBias` / `kVoctBias` already assume 0 V in.
+
+ERC 0. DRC (zones refilled, board saved): 0 unconnected, parity clean, errors unchanged (34 OLED pth-in-courtyard, 6 jack courtyards). The script and the edited schematic give the same connectivity. Fixed in v0.1 itself (version unchanged); `make_fab.py` rerun, so `production/` has the corrected gerbers to re-upload before submitting.

@@ -23,6 +23,7 @@ Blocks
            CV_BIAS = 3V3A x 10k / 22k = 1.50 V: +-10 V -> 0.48..2.88 V (all Basic JLC parts; was 16k / 0.16, 2026-12-08).
            V/OCT: 1 % (100k in, 33k feedback, x-0.33; two-point calibration removes the gain error; was 0.1 %), VOCT_BIAS = 3V3A x 12k / 32k = 1.24 V, so 0 V -> 1.65 V,
            +-5 V -> 3.3..0 V. Own ADC pin (GP26). 1k + BAT54S clamp on every stage.
+           Jack TN to GND on all five, so an unpatched input reads 0 V (open TN = stage outputs its bias; 2026-12-09).
   GATES    TRIG, RESET: MMBT3904 inverter, 100k series / 33k to ground (threshold ~2.4 V, as Palimpsest), 1N4148W clamp, 10k pull-up.
   EOW      GP10 -> non-inverting x3.0 (20k / 10k) -> 0 / 9.9 V -> 1k (was 18k / 9.2 V). 100k pull-down: 0 V while the Pico boots.
   UI       Two 74HC4051 on 3V3A share MUX_S0-2. A: 6 pots, BACK, encoder push. B: 4 CVs, SPEAK, Carrier detect,
@@ -316,7 +317,9 @@ for k, (jr, jl, net, u, unit) in enumerate(CV):
     rin = Rh('100k', X - 17.78, Y + 2.54, 'b', d='V/OCT input, 1 % (calibrated)' if prec else 'CV input')
     W(P(jr, 'T'), P(rin, '1')); W(P(rin, '2'), mi)
     p = P(jr, 'S'); W(p, (p[0] + 2.54, p[1])); pw('GND', (p[0] + 2.54, p[1]))
-    s.noconnect(P(jr, 'TN'))
+    # TN to GND: unpatched, the tip is grounded through the normal and the stage reads a true 0 V
+    # (TN left open, the input floats and the stage outputs its bias = +1.5 V CV; v0.1 fix 2026-12-09)
+    p = P(jr, 'TN'); W(p, (p[0] + 2.54, p[1])); pw('GND', (p[0] + 2.54, p[1]), 'up')
     rf = Rh('33k' if prec else '12k', X, Y + 7.62, 'b', d='V/OCT gain 0.33, 1 % (calibrated)' if prec else 'CV gain 0.12')
     W((X - 10.16, mi[1]), (X - 10.16, Y + 7.62), P(rf, '1')); W(P(rf, '2'), (X + 10.16, Y + 7.62), (X + 10.16, Y))
     ro = Rh('1k', X + 15.24, Y, 'b', d='ADC series / clamp R')

@@ -13698,26 +13698,6 @@
 		)
 		(uuid "bb5a5bb6-aae4-44c3-b751-2852ca2b104e")
 	)
-	(no_connect
-		(at 86.36 198.12)
-		(uuid "b5dc032f-291e-4c84-a902-16b0f0a62b84")
-	)
-	(no_connect
-		(at 86.36 220.98)
-		(uuid "328c308f-b73e-4d08-8daf-628ad5c2fea6")
-	)
-	(no_connect
-		(at 86.36 243.84)
-		(uuid "8f30d0ad-6f3b-499d-acdb-9eaf1b71f41b")
-	)
-	(no_connect
-		(at 86.36 266.7)
-		(uuid "16030a60-8000-4438-9a1e-6258f4367af1")
-	)
-	(no_connect
-		(at 86.36 289.56)
-		(uuid "4375901a-e37e-4941-bb77-2e64ca6b51c4")
-	)
 	(rectangle
 		(start 218.44 152.4)
 		(end 381 314.96)
@@ -37323,6 +37303,386 @@
 			(project "CVSpeak"
 				(path "/cda8df1f-76e8-460a-a55f-ac315cfebd67"
 					(reference "TP25")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 86.36 198.12)
+			(xy 88.9 198.12)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ea75cbeb-ff7a-4677-ba9a-d34e16f2b404")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 88.9 198.12 180)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "cde04aa4-f42e-495a-902c-3bdf382c1199")
+		(property "Reference" "#PWR157"
+			(at 88.9 198.12 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 88.9 194.31 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 88.9 198.12 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 88.9 198.12 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 88.9 198.12 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "c508a2dd-19e8-4bef-9d83-f139c4f9748d")
+		)
+		(instances
+			(project "CVSpeak"
+				(path "/cda8df1f-76e8-460a-a55f-ac315cfebd67"
+					(reference "#PWR157")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 86.36 220.98)
+			(xy 88.9 220.98)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "057f43f0-effe-40ff-bf47-e81dc0a53275")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 88.9 220.98 180)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "b41e2b12-84f4-4ecb-9838-f8988a686c40")
+		(property "Reference" "#PWR158"
+			(at 88.9 220.98 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 88.9 217.17 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 88.9 220.98 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 88.9 220.98 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 88.9 220.98 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "2ce0c1cb-2e5e-4c45-b8c3-41abe0646f79")
+		)
+		(instances
+			(project "CVSpeak"
+				(path "/cda8df1f-76e8-460a-a55f-ac315cfebd67"
+					(reference "#PWR158")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 86.36 243.84)
+			(xy 88.9 243.84)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "19751627-28d2-48b4-a5d1-c25843286d52")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 88.9 243.84 180)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "f47638c0-c88c-43c0-a123-9c0c55bd09a0")
+		(property "Reference" "#PWR159"
+			(at 88.9 243.84 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 88.9 240.03 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 88.9 243.84 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 88.9 243.84 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 88.9 243.84 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "d074f43e-2bcc-4f0e-a3be-b333eb15307a")
+		)
+		(instances
+			(project "CVSpeak"
+				(path "/cda8df1f-76e8-460a-a55f-ac315cfebd67"
+					(reference "#PWR159")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 86.36 266.7)
+			(xy 88.9 266.7)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "98f64844-ba70-4c66-9a02-2ce5ecc72ed5")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 88.9 266.7 180)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "889708d5-2c4b-4eba-832b-2ab87c2ff916")
+		(property "Reference" "#PWR160"
+			(at 88.9 266.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 88.9 262.89 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 88.9 266.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 88.9 266.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 88.9 266.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "4f8ea426-a026-4a29-9f3f-1106bd37549b")
+		)
+		(instances
+			(project "CVSpeak"
+				(path "/cda8df1f-76e8-460a-a55f-ac315cfebd67"
+					(reference "#PWR160")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 86.36 289.56)
+			(xy 88.9 289.56)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "bc5770ce-c714-4d3f-b131-41b06d33b8c6")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 88.9 289.56 180)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "65054c9a-3f2c-4614-9121-611cb97f6425")
+		(property "Reference" "#PWR161"
+			(at 88.9 289.56 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 88.9 285.75 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 88.9 289.56 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 88.9 289.56 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 88.9 289.56 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "38b34084-b68e-4fc4-af35-3e6fb6aa07be")
+		)
+		(instances
+			(project "CVSpeak"
+				(path "/cda8df1f-76e8-460a-a55f-ac315cfebd67"
+					(reference "#PWR161")
 					(unit 1)
 				)
 			)
