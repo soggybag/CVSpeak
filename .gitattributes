@@ -1,0 +1,2 @@
+# Fab zips through Git LFS (as the other repos)
+*.zip filter=lfs diff=lfs merge=lfs -text
