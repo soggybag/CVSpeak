@@ -2,7 +2,8 @@
 """CVSpeak 14 HP front panel (2026-12-01). From hardware/, KiCad closed:  scripts/build_panel.py
 
 Writes Front-Panel/Front-Panel.kicad_pcb from scratch: a 1.6 mm FR4 panel, no copper, red mask + white silk.
-  Edge.Cuts   outline 70.8 x 128.5 (Doepfer 14 HP), rail slots, part holes, OLED window
+  Edge.Cuts   outline 70.8 x 128.5 (Doepfer 14 HP) and the OLED window only
+  NPTH drill  part holes and rail slots (non-plated pads; JLC misread the outline when they were on Edge.Cuts)
   F.Silkscreen the artwork of res/CVSpeak.svg (tools/make_panel.py): CVSpeak's 5x7 pixel font, the white OUT box
               with red (knocked-out) labels, a frame round the display; plus Super-Freq.com and the version.
 Positions come from tools/make_panel.py through scripts/panel_layout.py, the same table the main board is placed from,
@@ -56,10 +57,20 @@ def rect(x0, y0, x1, y1, layer=EC, w=0.1):
     s = shape(pcbnew.SHAPE_T_RECT, layer, w); s.SetStart(V(x0, y0)); s.SetEnd(V(x1, y1))
 def arc(cx, cy, sx, sy, ex, ey, layer=EC, w=0.1):
     s = shape(pcbnew.SHAPE_T_ARC, layer, w); s.SetCenter(V(cx, cy)); s.SetStart(V(sx, sy)); s.SetEnd(V(ex, ey))
-def slot(x, y):
-    r, h = SLOT_W / 2, (SLOT_L - SLOT_W) / 2
-    line(x - h, y - r, x + h, y - r); line(x - h, y + r, x + h, y + r)
-    arc(x + h, y, x + h, y - r, x + h, y + r); arc(x - h, y, x - h, y + r, x - h, y - r)
+def npth(name, x, y, w, h=None):
+    # Round holes and rail slots go in the NPTH drill file, not on Edge.Cuts: with every hole on Edge.Cuts,
+    # JLC's outline reader took a 6.2 mm jack hole for the board (2026-12-09 order page: 6.2 x 6.2 mm).
+    fp = pcbnew.FOOTPRINT(b); fp.SetReference(name); fp.Reference().SetVisible(False); fp.Value().SetVisible(False)
+    fp.SetAttributes(pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES | pcbnew.FP_BOARD_ONLY)
+    pad = pcbnew.PAD(fp); pad.SetAttribute(pcbnew.PAD_ATTRIB_NPTH); pad.SetLayerSet(pad.UnplatedHoleMask())
+    if h is None:
+        pad.SetShape(pcbnew.PAD_SHAPE_CIRCLE); pad.SetSize(pcbnew.VECTOR2I(mm(w), mm(w))); pad.SetDrillSize(pcbnew.VECTOR2I(mm(w), mm(w)))
+    else:
+        pad.SetShape(pcbnew.PAD_SHAPE_OVAL); pad.SetDrillShape(pcbnew.PAD_DRILL_SHAPE_OBLONG)
+        pad.SetSize(pcbnew.VECTOR2I(mm(w), mm(h))); pad.SetDrillSize(pcbnew.VECTOR2I(mm(w), mm(h)))
+    fp.Add(pad); b.Add(fp); fp.SetPosition(V(x, y))
+def slot(x, y, k=[0]):
+    k[0] += 1; npth('SLOT%d' % k[0], x, y, SLOT_L, SLOT_W)
 
 
 def pixel_runs(s, cx, bottom, px):
@@ -139,7 +150,7 @@ for x, y in SLOTS: slot(x, y)
 holes = {}
 for ref, kind, label, x, y in PARTS:
     if kind in HOLE:
-        circle(x, y, HOLE[kind]); holes[ref] = (kind, x, y)
+        npth('H_' + ref, x, y, HOLE[kind]); holes[ref] = (kind, x, y)
 rect(*WIN)
 
 # ------------------------------------------------------------- artwork
