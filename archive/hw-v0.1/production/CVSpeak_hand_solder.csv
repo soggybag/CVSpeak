@@ -1,0 +1,24 @@
+Designator,Value,Footprint,Side,Note
+D_LED1,SPEAKING,LED_D3.0mm,front,
+DS1,SH1106 1.3in SPI,OLED_SH1106_1.3in_SPI_7pin,front,"1.3in SH1106 SPI OLED module, front, on its 7-pin header (trim the joints under it flush)"
+J1,TRIG,Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,
+J2,RESET,Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,
+J3,V/OCT,Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,
+J4,SEL,Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,
+J5,SPEED CV,Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,
+J6,FORM CV,Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,
+J7,BEND CV,Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,
+J8,CARRIER,Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,
+J9,EOW,Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,
+J10,OUT,Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,
+J11,EURO_PWR_2x5,IDC-Header_2x05_P2.54mm_Vertical,back,"Eurorack 2 x 5 shrouded power header, back (red stripe = -12 V)"
+RV1,PITCH B10K,Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,
+RV2,SPEED B10K,Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,
+RV3,FORMANT B10K,Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,
+RV4,BEND B10K,Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,
+RV5,BLEND B10K,Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,
+RV6,INTONE B10K,Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,
+SW1,BACK,SW_Push_Round_D12mm_P5.00mm_DAIER_TSL-A064,front,
+SW2,SPEAK,SW_Push_Round_D12mm_P5.00mm_DAIER_TSL-A064,front,
+SW3,EC11 encoder,RotaryEncoder_Alps_EC11E-Switch_Vertical_H20mm,front,
+U1,Pico 2,RaspberryPi_Pico_Common_THT,back,"Raspberry Pi Pico 2 (non-W; a W works but its antenna is detuned) on 2 x 20 female headers, 8.5 mm, back"

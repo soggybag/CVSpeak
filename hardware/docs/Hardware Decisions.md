@@ -74,6 +74,10 @@ Drawn by `hardware/scripts/build_sch.py` (`make schematic`), with the same scrip
 | Mux B spares | X6 and X7: 100k to ground, plus test pads. |
 | Pico symbol | A project copy of KiCad's `RaspberryPi_Pico` named `Pico2`, with GND and AGND retyped as power inputs. |
 
+## 2026-12-09: board v0.1 ordered
+
+Main board and front panel ordered from JLCPCB. Tag `hw-v0.1` (the `v2.x` tags are software releases); archive in `archive/hw-v0.1/`: schematic and board PDFs, interactive BOM, parts list and the exact fab files.
+
 ## 2026-11-08: OLED module ordered
 
 Mitchell ordered 5 × "1.3 Inch 128x64 OLED Module IIC SPI Dual Interface 7 Pin SH1106". The header silkscreen (display side, pins out the back) reads **1 GND VDD SCK SDA RES DC CS 7**. That matches the schematic symbol in order. In SPI mode SDA is MOSI (GP3). Leave the I2C/SPI selection resistors as shipped (SPI). Measure on arrival: outline, header pin 1 position, mounting holes, active area, glass height and standoff height.
