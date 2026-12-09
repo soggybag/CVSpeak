@@ -144,7 +144,7 @@ rect(*WIN)
 
 # ------------------------------------------------------------- artwork
 silk_text('CVSPEAK', PANEL_W / 2, 6.6, TITLE_PX)
-label_text('Super-Freq.com   ' + VERSION.lower(), PANEL_W / 2, PANEL_H - 2.3, 1.6)
+label_text('Super-Freq.com   ' + VERSION.lower(), PANEL_W / 2, PANEL_H - 2.3, 1.8)   # 1.8: at 1.6 the lowercase strokes fail KiCad's TrueType stroke check
 
 g = FRAME_GAP                                                # display frame (a 0.35 mm rounded outline)
 outer = pcbnew.SHAPE_POLY_SET(); outer.NewOutline()
