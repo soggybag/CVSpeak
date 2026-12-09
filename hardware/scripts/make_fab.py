@@ -43,9 +43,12 @@ pro_saved = open(PRO).read()
 tmp = tempfile.mkdtemp(prefix='cvspeak_fab_')
 
 try:
-    # 1. DRC with schematic parity
+    # 1. DRC with schematic parity. --save-board keeps the refilled zones: the
+    # gerbers below are plotted from the file, so without it they carry whatever
+    # fill was last saved (v0.1, 2026-12-08: a stale fill shorted 7 vias to the
+    # inner GND planes in the plotted In1/In2 while this DRC passed).
     rpt = os.path.join(tmp, 'drc.json')
-    run(CLI, 'pcb', 'drc', '--refill-zones', '--schematic-parity', '--format', 'json', '-o', rpt, PCB)
+    run(CLI, 'pcb', 'drc', '--refill-zones', '--save-board', '--schematic-parity', '--format', 'json', '-o', rpt, PCB)
     r = json.load(open(rpt))
     errs = {}
     for v in r.get('violations', []):

@@ -199,3 +199,28 @@ Routed with Freerouting 2.6, then finished by hand (D9 / R35, V/OCT, R27, BCLK, 
 - OLED window = lit area + 0.5 mm all round (30.44 × 15.72), with a silk frame 1.2 mm outside it. The VCV panel's frame is larger because VCV draws the display at 1.5×.
 - Labels sit clear of 13 mm knobs and 9 mm button caps, so they are a little higher above the knobs than on the VCV panel.
 - The SPEAKING LED has to stand tall enough to reach the 3.2 mm hole: set its height against the jacks' panel spacing when fitting.
+
+## 2026-12-08: pre-production review (board v0.1)
+
+**Fixed: stale zone fill in the gerbers.** The board file held a GND fill from before the hand-finished routing, and `make_fab.py` refilled zones only inside its DRC run (in memory), then plotted from the file. The In1 / In2 gerbers of 2026-12-01 shorted **7 vias to the GND planes**: CODEC_BCLK ×2, CV_SPEED, D9 cathode (TRIG gate base) and ADCVREF ×3. `make_fab.py` now runs DRC with `--save-board`, so it plots the refilled zones. After a fresh run: 0 vias in the GND fill; only In1 / In2 changed; BOM and CPL identical.
+
+**Checked, no problem found:**
+- Pico 2 (U1): all 40 pin nets match the Pico 2 pinout and `Pin map.md`; the footprint is on the back, rows 17.78 apart, USB toward the top edge, pin 1 top-left seen from behind (the Pico's top view), so the module seats underside-to-board in its sockets. Firmware `pins.h` matches. GP21 = GPOUT0, GP0/1 = I2C0, GP2/3 = SPI0, GP26–28 = ADC0–2, BCLK/LRCK adjacent.
+- ES8388 (U2): all 28 pins + EP match the JLC/EasyEDA library entry for C365736; QFN-28 4×4, **0.45 mm pitch** (the KiCad footprint matches; JLC's land pattern has a 2.40 mm EP, ours 2.60). CE low = 0x10.
+- AP63205 (pin 1 FB, 2 EN, 3 VIN, 4 GND, 5 SW, 6 BST) and its parts (4.7 µH, 10 µF in, 2 × 22 µF out, 100 nF BST) match the datasheet. TPS7A20 SOT-23: 1 IN, 2 GND, 3 EN, 4 NC, 5 OUT (TI datasheet table), matches.
+- TL074, OPA1678, 74HC4051, MMBT3904, BAT54S, 1N5819WS / 1N4148W polarity, Eurorack header (pins 1–2 −12 V through D1, 9–10 +12 V through D2).
+- Every LCSC number is the right package (JLC library); C2849182 (33k 0.1 %) is not in the EasyEDA library but is in stock (11,340, Extended).
+- Levels: CV ±10 V → 3.24…0.04 V; V/OCT ±5 V → 3.30…0 V; gate threshold about 2.6 V; EOW 9.2 V; audio out ×−3.4; Carrier In ×−0.2; carrier detect 0.3 V / 3.3 V.
+- Board ID on B.Silk; no non-GND track within 1 mm of the edge; parts under the Pico are all low SMD.
+
+**Layout fixes (same day), then fab files regenerated:**
+1. ~~U3 has no local +12 V decoupling~~: wrong, my distance check missed C4. U3 has C4 (100 nF, +12 V) about 7 mm from pin 4 and C3 (−12 V) about 8 mm from pin 11, like U4. No change.
+2. **C8 moved** from beside U9 (74 mm away, where it was a junction in the +5V route; the route stays connected) to 2.2 mm from L1's +5V pad, at (126.75, 161.25), vertical, GND through a new via. Both 22 µF output caps now sit at the buck.
+3. **"-12V" added** on B.Silk beside J11 pin 1's triangle. The board ID texts moved 2.25 mm right to clear C8.
+4. Reference overlaps (C10/R6, C13/R11, D10/TP17, C27): left as they are (cosmetic).
+
+DRC after the fixes: the same counts as before (accepted courtyard items and silk warnings only), 0 unconnected, schematic parity clean.
+
+**At order time:** `make_fab.py` writes KiCad rotations with no per-part correction. In JLC's placement preview, check pin 1 of every IC (U2–U9), the diodes (D1–D10) and Q1–Q2. Note that JLC's own ES8388 footprint has pin 1 on a different side from KiCad's (rotated 90°).
+
+**Powered from USB only** (module out of the rack, e.g. installing banks): 3V3A is unpowered and its LDO's 150 Ω discharge pulls ADC_VREF, which the Pico feeds from 3V3 through its 200 Ω, to about 1.4 V. That's harmless (about 9 mA), but the codec and the controls won't read correctly without rack power.
