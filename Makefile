@@ -31,6 +31,10 @@
 #   make banks [SAY="Reed (English (US))"]
 #                      build every bank in BANKS from banks/<name>/ and pack them into
 #                      build/cvspeak-banks.cvbank + .uf2 (the BANK menu's library)
+#   make script BANK=banks/core [MISSING=1]
+#                      print the reading script for a bank (banks/RECORDING.md)
+#   make split BANK=banks/core TAKE=take.wav [MISSING=1] [FROM=word] [DROP=7,12] [GAP=0.3] [FORCE=1]
+#                      cut a recorded take into <word>.wav files in the bank folder
 #   make listen        speak every word and phrase of build/cvspeak-banks.cvbank into build/listen/
 #   make mybank BANK=banks/mine [SAY="Reed (English (US))"]
 #                      build a bank from a folder of WAVs -> build/mine.cvbank + .uf2 (see banks/README.md)
@@ -80,7 +84,7 @@ ENCODER_SRC := dsp/src/lpc_format.cpp dsp/src/lpc_analysis.cpp dsp/src/lpc_encod
 RACK_USER_DIR_MAC ?= $(HOME)/Library/Application Support/Rack2
 RACK_PLUGINS := $(RACK_USER_DIR_MAC)/plugins-mac-arm64
 
-.PHONY: bank banks listen mybank desktop test render screens panel panel-preview schematic firmware firmware-breadboard words phrases vcv vcv-install vcv-link
+.PHONY: bank banks listen mybank script split desktop test render screens panel panel-preview schematic firmware firmware-breadboard words phrases vcv vcv-install vcv-link
 
 desktop: $(DESKTOP)/tests $(DESKTOP)/render $(DESKTOP)/lpc_encode $(DESKTOP)/ui_preview $(DESKTOP)/bank_tool
 
@@ -124,6 +128,15 @@ banks: $(DESKTOP)/bank_tool
 		grep -E 'CLIPPED|quiet|SILENT|long' "build/banks/$$b.log"; tail -2 "build/banks/$$b.log"; \
 	done
 	./$(DESKTOP)/bank_tool pack build/cvspeak-banks.cvbank $(foreach b,$(BANKS),build/banks/$(b).cvbank)
+
+SPLIT_FLAGS = $(if $(MISSING),--missing) $(if $(FROM),--from "$(FROM)")
+script: $(DESKTOP)/bank_tool
+	@if [ -z "$(BANK)" ]; then echo 'usage: make script BANK=banks/<folder> [MISSING=1] [FROM=word]'; exit 2; fi
+	@./$(DESKTOP)/bank_tool script "$(BANK)" $(SPLIT_FLAGS)
+
+split: $(DESKTOP)/bank_tool
+	@if [ -z "$(BANK)" ] || [ -z "$(TAKE)" ]; then echo 'usage: make split BANK=banks/<folder> TAKE=take.wav [MISSING=1] [FROM=word] [DROP=7,12] [GAP=0.3] [FORCE=1]'; exit 2; fi
+	@./$(DESKTOP)/bank_tool split "$(TAKE)" "$(BANK)" $(SPLIT_FLAGS) $(if $(DROP),--drop $(DROP)) $(if $(GAP),--gap $(GAP)) $(if $(FORCE),--force)
 
 listen: $(DESKTOP)/bank_tool
 	rm -rf build/listen

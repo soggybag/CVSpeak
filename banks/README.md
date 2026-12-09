@@ -120,6 +120,8 @@ octaves, as CORE does, so each volt lands on a family of words.
 
 ## Voices
 
+How to record one, step by step: **`RECORDING.md`**.
+
 The words still need a voice that may be used in a product you sell. The options:
 - your own recordings, or a friend's;
 - a TTS voice whose licence allows it (Piper: check each model card; eSpeak NG is GPL, like this project).
@@ -129,6 +131,7 @@ with Intonation at 0, the pitch comes from V/OCT anyway.
 
 ## Tools
 
+- `make script` / `make split`: recording a bank, see `RECORDING.md`.
 - `build/desktop/bank_tool info FILE.cvbank` lists what's in a bank or library.
 - `bank_tool pack OUT.cvbank A.cvbank B.cvbank …` builds a library by hand.
 - Format details: `dsp/include/cvspeak/bank.h`.

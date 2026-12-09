@@ -191,6 +191,28 @@ A static page on **GitHub Pages** (free hosting, no server, works offline once l
 - `make listen` speaks every word and phrase into `build/listen/` for auditioning. A frame scan found the encoder clean on 499 of 539 drafted words; the garble heard so far comes from the `say` draft voice and the respelled Latin, German and Spanish words.
 - Ideas not drafted yet: vocal percussion (boom, tss, ka), vowels and syllables for choir pads, a countdown and launch bank.
 - Next: record the words (voice licence, see Open decisions), listen in VCV, and trim the lists to what plays well.
+- **Recording tools** (2026-12-08): `make script` prints a bank's reading script (every word in order, pronunciation hints, `MISSING=1` for the gaps). `make split` cuts one long take at the pauses into `<word>.wav` files. It refuses to write if the word count doesn't match, then shows a table and saves each piece to `split-check/` so a flub can be dropped (`DROP=8`). Tested on synthetic takes (44.1/48 kHz, a doubled word, −45 dB hiss): all 90 CORE words land in the right files. Guide: `banks/RECORDING.md`.
+
+### Community voices (idea, 2026-12-08)
+Recording ~540 words in several voices and languages is a natural community project, and it gives users a stake in the module.
+- **Ask for**:
+  - first, a voice per bank (low male for CHANT, a flat voice for NUMBERS STATION);
+  - native speakers for the Latin, German and Spanish words;
+  - later, whole new banks (other languages, vocal percussion, choir syllables).
+- **Where**: the project's GitHub (issues for "I'll record X", pull requests with the WAVs), ModWiggler, VCV Rack community forum, Lines (llllllll.co), and the Super-Freq site. A short demo video of the banks (SOLFEGE singing its own notes, TURING on numbers) would help the call.
+- **Contributor path today**: `banks/RECORDING.md` (script → one take → split → `make banks` → listen → pull request). That needs a terminal and the toolchain.
+- **Contributor path later, the real one**: the Phase 9 web tool, run as a recording booth. It would:
+  - show one word at a time, record it in the browser, and trim it automatically;
+  - play it back through the WASM encoder, exactly as the module will sound;
+  - let the contributor re-record that word on the spot;
+  - export the bank folder, or submit it.
+  The `split` logic (silence detection) and the encoder are already in shared code, ready to compile to WASM.
+- **Licence for voices** (open):
+  - Code is GPL-3.0. Recordings are better under a Creative Commons licence: CC BY 4.0 (credit required, commercial use allowed) or CC0 (no conditions).
+  - Either way, contributors must grant use in sold modules. A one-paragraph contributor agreement, or a checkbox in the web tool, covers it. Have a lawyer look at the wording before taking outside recordings.
+  - A sign-off line in each pull request records consent.
+- **Credits**: per-bank voice credits in the manual and each bank's README, and on the website.
+- **Quality bar**: before accepting a voice, run `make listen` on it and play it in VCV. Reject clipping, reverb and noise. Keep a reference set ("a good take sounds like this").
 
 ### Later ideas
 - WebSerial bank upload without BOOTSEL (needs USB CDC in the firmware).
@@ -199,8 +221,13 @@ A static page on **GitHub Pages** (free hosting, no server, works offline once l
 ## 5. Open decisions
 1. ~~**Audio I/O chip**~~: decided. **ES8388** (LCSC C365736), with a 12 MHz MCLK from the Pico's crystal (2026-11-07). See `hardware/docs/Hardware Decisions.md`.
 2. **Width**: 14 HP for now. Revisit once the VCV panel layout is settled.
-3. **Vocabulary**: what words or phrases to ship, and whose voice records them. The voice must allow commercial use: macOS `say` voices don't. Options: your own recordings, a Piper voice with a permissive licence (check each model card), or eSpeak NG (GPL, matches our licence).
+3. **Vocabulary**: word lists drafted (`banks/`). Whose voice records them is open. The voice must allow commercial use, and macOS `say` voices don't. Options:
+   - your own recordings;
+   - community voices (see "Community voices");
+   - a Piper voice with a permissive licence (check each model card);
+   - eSpeak NG (GPL, matching our licence).
 4. ~~**License**~~: decided. GPL-3.0-or-later for everything (`LICENSE`, 2026-11-07).
+5. **Licence for contributed recordings**: CC BY 4.0 or CC0, plus a grant for sold modules (see "Community voices").
 
 ## 6. Hardware notes (collected during VCV development)
 

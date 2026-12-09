@@ -9,6 +9,13 @@
 //   bank_tool info  FILE.cvbank         check a bank or library and list what's in it
 //   bank_tool uf2   IN.cvbank OUT.uf2   wrap a bank or library for drag-and-drop onto the Pico 2
 //   bank_tool render IN.cvbank OUTDIR   speak every word and phrase into WAVs, for listening
+//   bank_tool script DIR [--missing]    the reading script: every word to record, in order
+//   bank_tool split TAKE.wav DIR [--missing] [--from WORD] [--drop N,N] [--gap S] [--force]
+//                                       cut a take (the script read aloud, a pause between
+//                                       words) into <word>.wav files
+//
+// Recording a bank (banks/RECORDING.md): print the script, read it in one take
+// with about a second between words, split the take, `make banks`, listen.
 //
 // A bank folder (see banks/README.md):
 //   hello.wav, robot.wav, ...   one recording per word, named after the word.
@@ -165,11 +172,22 @@ std::string shellQuote(const std::string& s) {
     return out + "'";
 }
 
-int makeBank(const fs::path& dir, const fs::path& outPath, const char* sayVoice, std::string bankName) {
+// A bank folder's vocabulary: words.txt, then new words from phrases.txt,
+// then other WAVs. Prints the problem and returns false on a bad folder.
+struct Vocab {
+    std::vector<VocabWord> words;
+    std::map<std::string, int> index;
+    std::vector<std::pair<std::string, std::vector<std::string>>> phrases;
+};
+
+bool loadVocab(const fs::path& dir, Vocab& out) {
     if (!fs::is_directory(dir)) {
         std::fprintf(stderr, "%s: not a folder\n", dir.c_str());
-        return 1;
+        return false;
     }
+    std::vector<VocabWord>& vocab = out.words;
+    std::map<std::string, int>& index = out.index;
+    auto& phraseList = out.phrases;
     // WAVs in the folder, by normalized name.
     std::map<std::string, fs::path> wavs;
     for (const auto& e : fs::directory_iterator(dir)) {
@@ -179,13 +197,11 @@ int makeBank(const fs::path& dir, const fs::path& outPath, const char* sayVoice,
         if (wavs.count(key)) {
             std::fprintf(stderr, "%s and %s are the same word\n", wavs[key].filename().c_str(),
                          e.path().filename().c_str());
-            return 1;
+            return false;
         }
         wavs[key] = e.path();
     }
 
-    std::vector<VocabWord> vocab;
-    std::map<std::string, int> index;
     auto add = [&](const std::string& name, const std::string& spoken, const fs::path& wav) {
         if (index.count(name)) return;
         index[name] = static_cast<int>(vocab.size());
@@ -199,7 +215,7 @@ int makeBank(const fs::path& dir, const fs::path& outPath, const char* sayVoice,
         const std::string key = normalize(left);
         if (key.empty() || left.find_first_of(" \t") != std::string::npos) {
             std::fprintf(stderr, "words.txt:%d: one word per line (use `word = file.wav` or `word = spoken text`)\n", n);
-            return 1;
+            return false;
         }
         fs::path wav = wavs.count(key) ? wavs[key] : fs::path();
         std::string spoken = left;
@@ -207,14 +223,13 @@ int makeBank(const fs::path& dir, const fs::path& outPath, const char* sayVoice,
             wav = dir / right;
             if (!fs::exists(wav)) {
                 std::fprintf(stderr, "words.txt:%d: %s not found\n", n, right.c_str());
-                return 1;
+                return false;
             }
         } else if (!right.empty()) {
             spoken = right;
         }
         add(key, spoken, wav);
     }
-    std::vector<std::pair<std::string, std::vector<std::string>>> phraseList;
     for (const auto& [n, text] : entries(phrasesTxt)) {
         std::vector<std::string> tokens;
         std::string tok, joined;
@@ -232,7 +247,7 @@ int makeBank(const fs::path& dir, const fs::path& outPath, const char* sayVoice,
         if (tokens.empty()) continue;
         if (tokens.size() > 65535) {
             std::fprintf(stderr, "phrases.txt:%d: phrase too long\n", n);
-            return 1;
+            return false;
         }
         for (const std::string& t : tokens) {
             std::string spoken = t;
@@ -249,21 +264,31 @@ int makeBank(const fs::path& dir, const fs::path& outPath, const char* sayVoice,
 
     if (vocab.empty()) {
         std::fprintf(stderr, "%s: no WAVs and no words.txt\n", dir.c_str());
-        return 1;
+        return false;
     }
     if (vocab.size() > static_cast<size_t>(bank::kMaxWords)) {
         std::fprintf(stderr, "%zu words: the most a bank holds is %d\n", vocab.size(), bank::kMaxWords);
-        return 1;
+        return false;
     }
-    std::vector<std::string> missing, tooLong;
-    for (const VocabWord& w : vocab) {
+    std::vector<std::string> tooLong;
+    for (const VocabWord& w : vocab)
         if (w.name.size() > static_cast<size_t>(bank::kMaxNameLength)) tooLong.push_back(w.name);
-        if (w.wav.empty()) missing.push_back(w.name);
-    }
     if (!tooLong.empty()) {
         for (const std::string& n : tooLong) std::fprintf(stderr, "name too long (max %d): %s\n", bank::kMaxNameLength, n.c_str());
-        return 1;
+        return false;
     }
+    return true;
+}
+
+int makeBank(const fs::path& dir, const fs::path& outPath, const char* sayVoice, std::string bankName) {
+    Vocab v;
+    if (!loadVocab(dir, v)) return 1;
+    std::vector<VocabWord>& vocab = v.words;
+    std::map<std::string, int>& index = v.index;
+    auto& phraseList = v.phrases;
+    std::vector<std::string> missing;
+    for (const VocabWord& w : vocab)
+        if (w.wav.empty()) missing.push_back(w.name);
     fs::path sayDir;
     if (!missing.empty() && !sayVoice) {
         std::fprintf(stderr, "no recording for %zu word%s:", missing.size(), missing.size() == 1 ? "" : "s");
@@ -453,6 +478,191 @@ int renderLibrary(const char* path, const fs::path& outDir) {
     return 0;
 }
 
+// ---- script and split: recording a bank ----------------------------------------
+
+std::string lower(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+// The words a take covers: all of them, or only those without a recording,
+// optionally starting from a given word.
+bool takeWords(const Vocab& v, bool missingOnly, const std::string& from, std::vector<const VocabWord*>& out) {
+    for (const VocabWord& w : v.words)
+        if (!missingOnly || w.wav.empty()) out.push_back(&w);
+    if (!from.empty()) {
+        const std::string key = normalize(from);
+        auto it = std::find_if(out.begin(), out.end(), [&](const VocabWord* w) { return w->name == key; });
+        if (it == out.end()) {
+            std::fprintf(stderr, "--from %s: not in the %s list\n", from.c_str(), missingOnly ? "missing" : "word");
+            return false;
+        }
+        out.erase(out.begin(), it);
+    }
+    return true;
+}
+
+int printScript(const fs::path& dir, bool missingOnly, const std::string& from) {
+    Vocab v;
+    if (!loadVocab(dir, v)) return 1;
+    std::vector<const VocabWord*> words;
+    if (!takeWords(v, missingOnly, from, words)) return 1;
+    int recorded = 0;
+    for (const VocabWord& w : v.words) recorded += !w.wav.empty();
+    fs::path d = fs::absolute(dir).lexically_normal();
+    if (d.filename().empty()) d = d.parent_path();
+    std::printf("Reading script: %s, %zu words to read (%d of %zu recorded so far)\n", d.filename().c_str(),
+                words.size(), recorded, v.words.size());
+    std::printf("Say each word on its own, about a second apart, same voice and pace.\n");
+    std::printf("Flubbed one? Say it again and drop the bad take when splitting (--drop).\n\n");
+    for (size_t i = 0; i < words.size(); ++i) {
+        const VocabWord& w = *words[i];
+        std::string hint;
+        if (normalize(w.spoken) != w.name) hint = "   (" + w.spoken + ")";
+        std::printf("%4zu  %-16s%s%s\n", i + 1, w.name.c_str(), w.wav.empty() || missingOnly ? "" : "  [recorded]",
+                    hint.c_str());
+        if ((i + 1) % 12 == 0 && i + 1 < words.size()) std::printf("\n");  // a breath every octave
+    }
+    return 0;
+}
+
+struct Segment {
+    size_t start, end;  // samples
+};
+
+// Finds the words in a take: stretches louder than the background, with
+// short gaps (stop consonants, as in TRIGGER) merged and clicks dropped.
+std::vector<Segment> findWords(const std::vector<float>& x, int rate, float minGap) {
+    const size_t hop = static_cast<size_t>(rate / 100);  // 10 ms
+    const size_t n = x.size() / hop;
+    std::vector<float> db(n);
+    for (size_t i = 0; i < n; ++i) {
+        double sum = 0;
+        for (size_t k = 0; k < hop; ++k) sum += static_cast<double>(x[i * hop + k]) * static_cast<double>(x[i * hop + k]);
+        db[i] = static_cast<float>(10.0 * std::log10(sum / static_cast<double>(hop) + 1e-12));
+    }
+    std::vector<float> sorted(db);
+    std::sort(sorted.begin(), sorted.end());
+    const float floor = sorted.empty() ? -120.f : sorted[sorted.size() / 10];
+    const float loud = sorted.empty() ? 0.f : sorted[sorted.size() * 95 / 100];
+    const float threshold = std::max(floor + 12.f, loud - 40.f);
+
+    std::vector<Segment> raw;
+    for (size_t i = 0; i < n;) {
+        if (db[i] <= threshold) { ++i; continue; }
+        size_t j = i;
+        while (j < n && db[j] > threshold) ++j;
+        raw.push_back({i, j});
+        i = j;
+    }
+    const size_t gapFrames = static_cast<size_t>(minGap * 100.f);
+    std::vector<Segment> merged;
+    for (const Segment& r : raw) {
+        if (!merged.empty() && r.start - merged.back().end < gapFrames) merged.back().end = r.end;
+        else merged.push_back(r);
+    }
+    std::vector<Segment> words;
+    for (const Segment& m : merged)
+        if (m.end - m.start >= 8) words.push_back(m);  // 80 ms: shorter is a click or a breath
+    // Frames to samples, with room for soft starts and endings (never past
+    // halfway to the neighbouring word).
+    std::vector<Segment> out;
+    for (size_t i = 0; i < words.size(); ++i) {
+        size_t a = words[i].start > 5 ? words[i].start - 5 : 0;      // 50 ms before
+        size_t b = words[i].end + 12;                                 // 120 ms after
+        if (i > 0) a = std::max(a, (words[i - 1].end + words[i].start) / 2);
+        if (i + 1 < words.size()) b = std::min(b, (words[i].end + words[i + 1].start) / 2);
+        out.push_back({a * hop, std::min(b * hop, x.size())});
+    }
+    return out;
+}
+
+std::string clock(size_t sample, int rate) {
+    const double t = static_cast<double>(sample) / rate;
+    char buf[16];
+    std::snprintf(buf, sizeof buf, "%d:%04.1f", static_cast<int>(t / 60), std::fmod(t, 60.0));
+    return buf;
+}
+
+int splitTake(const fs::path& take, const fs::path& dir, bool missingOnly, const std::string& from,
+              const std::set<int>& drop, float minGap, bool force) {
+    Vocab v;
+    if (!loadVocab(dir, v)) return 1;
+    std::vector<const VocabWord*> words;
+    if (!takeWords(v, missingOnly, from, words)) return 1;
+    std::vector<float> x;
+    int rate = 0;
+    const char* err = nullptr;
+    if (!tools::readWav(take.c_str(), x, rate, &err)) {
+        std::fprintf(stderr, "%s: %s\n", take.c_str(), err ? err : "unreadable");
+        return 1;
+    }
+    std::vector<Segment> found = findWords(x, rate, minGap), segs;
+    for (size_t i = 0; i < found.size(); ++i)
+        if (!drop.count(static_cast<int>(i + 1))) segs.push_back(found[i]);
+
+    auto table = [&](bool showWords) {
+        size_t k = 0;
+        for (size_t i = 0; i < found.size(); ++i) {
+            const bool dropped = drop.count(static_cast<int>(i + 1)) > 0;
+            const char* word = dropped ? "(dropped)" : (showWords && k < words.size() ? words[k]->name.c_str() : "?");
+            if (!dropped) ++k;
+            std::printf("  %3zu  at %s  %4.2f s  %s\n", i + 1, clock(found[i].start, rate).c_str(),
+                        static_cast<double>(found[i].end - found[i].start) / rate, word);
+        }
+    };
+
+    const fs::path check = dir / "split-check";
+    if (segs.size() != words.size()) {
+        std::printf("Found %zu words in the take (%zu dropped), but the script has %zu.\n\n", segs.size(),
+                    found.size() - segs.size(), words.size());
+        table(true);
+        fs::remove_all(check);
+        fs::create_directories(check);
+        for (size_t i = 0; i < found.size(); ++i) {
+            char name[16];
+            std::snprintf(name, sizeof name, "%03zu.wav", i + 1);
+            tools::writeWav16((check / name).c_str(),
+                              std::vector<float>(x.begin() + static_cast<long>(found[i].start),
+                                                 x.begin() + static_cast<long>(found[i].end)), rate);
+        }
+        std::printf("\nNothing written. Each piece is in %s/ to listen to. Then:\n", check.c_str());
+        std::printf("  - a flubbed or extra take: --drop with its number (e.g. --drop 7,12)\n");
+        std::printf("  - one word split in two (a long pause inside it): a larger --gap (now %.2f s)\n",
+                    static_cast<double>(minGap));
+        std::printf("  - two words run together: a smaller --gap, or re-record with longer pauses\n");
+        std::printf("  - a partial take: --from WORD (where it starts) or --missing\n");
+        return 1;
+    }
+
+    std::vector<std::string> clash;
+    for (const VocabWord* w : words) {
+        const fs::path out = dir / (lower(w->name) + ".wav");
+        if (fs::exists(out) && !force) clash.push_back(out.filename().string());
+    }
+    if (!clash.empty()) {
+        std::fprintf(stderr, "%zu recording%s already there (--force replaces them, --missing skips recorded words):",
+                     clash.size(), clash.size() == 1 ? "" : "s");
+        for (const std::string& c : clash) std::fprintf(stderr, " %s", c.c_str());
+        std::fprintf(stderr, "\n");
+        return 1;
+    }
+    for (size_t i = 0; i < words.size(); ++i) {
+        const VocabWord& w = *words[i];
+        const fs::path out = dir / (lower(w.name) + ".wav");
+        tools::writeWav16(out.c_str(),
+                          std::vector<float>(x.begin() + static_cast<long>(segs[i].start),
+                                             x.begin() + static_cast<long>(segs[i].end)), rate);
+        if (!w.wav.empty() && normalize(w.wav.stem().string()) != w.name)
+            std::printf("note: words.txt points %s at %s, so the new %s is ignored until that line changes\n",
+                        w.name.c_str(), w.wav.filename().c_str(), out.filename().c_str());
+    }
+    fs::remove_all(check);
+    table(true);
+    std::printf("\nWrote %zu recordings to %s. Next: make banks, then make listen.\n", words.size(), dir.c_str());
+    return 0;
+}
+
 int usage() {
     std::fprintf(stderr,
                  "usage: bank_tool make DIR OUT.cvbank [--name NAME] [--say VOICE]\n"
@@ -460,7 +670,9 @@ int usage() {
                  "       bank_tool build OUT.cvbank\n"
                  "       bank_tool info FILE.cvbank\n"
                  "       bank_tool uf2 IN.cvbank OUT.uf2\n"
-                 "       bank_tool render IN.cvbank OUTDIR\n");
+                 "       bank_tool render IN.cvbank OUTDIR\n"
+                 "       bank_tool script DIR [--missing] [--from WORD]\n"
+                 "       bank_tool split TAKE.wav DIR [--missing] [--from WORD] [--drop N,N] [--gap S] [--force]\n");
     return 2;
 }
 
@@ -548,6 +760,36 @@ int main(int argc, char** argv) {
     }
 
     if (cmd == "render" && argc == 4) return renderLibrary(argv[2], argv[3]);
+
+    if (cmd == "script" || cmd == "split") {
+        const bool split = cmd == "split";
+        const int first = split ? 4 : 3;
+        if (argc < first) return usage();
+        bool missing = false, force = false;
+        std::string from;
+        std::set<int> drop;
+        float gap = 0.3f;
+        for (int i = first; i < argc; ++i) {
+            const std::string a = argv[i];
+            if (a == "--missing") missing = true;
+            else if (a == "--from" && i + 1 < argc) from = argv[++i];
+            else if (split && a == "--force") force = true;
+            else if (split && a == "--gap" && i + 1 < argc) gap = std::strtof(argv[++i], nullptr);
+            else if (split && a == "--drop" && i + 1 < argc) {
+                std::string list = argv[++i];
+                for (size_t p = 0; p < list.size();) {
+                    const size_t q = list.find(',', p);
+                    drop.insert(std::atoi(list.substr(p, q - p).c_str()));
+                    p = q == std::string::npos ? list.size() : q + 1;
+                }
+            } else return usage();
+        }
+        if (gap < 0.05f || gap > 3.f) {
+            std::fprintf(stderr, "--gap: 0.05 to 3 seconds\n");
+            return 2;
+        }
+        return split ? splitTake(argv[2], argv[3], missing, from, drop, gap, force) : printScript(argv[2], missing, from);
+    }
 
     if (cmd == "build" && argc == 3) {
         const std::vector<uint8_t> img = writeBank(Bank::builtin(), Bank::builtin().name());

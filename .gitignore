@@ -22,3 +22,6 @@ hardware/production/
 hardware/Front-Panel/production/
 
 .DS_Store
+
+# bank_tool split leaves this when a take does not match the script
+banks/*/split-check/
