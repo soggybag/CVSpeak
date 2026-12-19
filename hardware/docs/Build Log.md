@@ -1,0 +1,42 @@
+# CVSpeak: build log
+
+## Unit 1, board v0.1
+
+### 2026-12-18: assembly and first power (no Pico)
+
+- PCBs and panel arrived 2026-12-18. Hand-fit parts soldered with the panel fitted.
+- Pico 2 footprint checked against the official pinout before fitting the sockets: all 40 pins correct, not mirrored.
+
+**Section 2, resistance (power off):**
+
+| Check | Measured | Note |
+|---|---|---|
+| +12V → GND | 1.5 MΩ | |
+| −12V → GND | 1.2 MΩ | |
+| +5V → GND | 123 kΩ | |
+| +3.3VA and +3V3 → GND | MΩ | Expected ~1.5 kΩ on +3.3VA (six 10k pots across it); the MΩ reading was probably TP4. Rechecked powered: RV1 pin 3 = 3.3 V, wiper sweeps 0–3.3 V. OK |
+| +12V → −12V | 18 MΩ | |
+
+**Section 3, first power without the Pico:** all as expected.
+
+| Check | Expected | Measured |
+|---|---|---|
+| +12V / −12V | ±11.7 V | ±11.64 V |
+| +5V / VSYS | 5.0 / ≤5 V | 4.99 / 4.96 V |
+| +3.3VA / +3V3 | 3.30 / 0 V | not recorded / 0.02 V |
+| CV_BIAS / VOCT_BIAS | 1.50 / 1.24 V | ✅ |
+| CV stage outputs / V/OCT / EOW | 1.68 / 1.65 / 0 V | ✅ |
+| U5 pins 1 / 7 | ~0 V | −0.05 / 0 V |
+| CARRIER_DET (unpatched) | ~0.3 V | ✅ |
+| Chips after 1 minute | cool | ✅ |
+| Supply currents | ~15–25 / ~15 mA | not recorded |
+
+Next: section 4, the Pico with `cvspeak.uf2`.
+
+### 2026-12-18: Pico fitted, CVSpeak firmware: first speech
+
+- OLED shows the Word screen. Serial: `codec ok` (ES8388 answers on I2C at 0x10), built-in bank 51 words / 13 phrases.
+- **Core 1 load 0.0 %, no sound:** no I2S frames reached the PIO. Scope: MCLK present on GP21 (12 MHz, a blur at 0.2 µs/div), LRCK present, BCLK seemed flat at Pico pin 24 (probably a missed probe: a clock was seen at U2 pin 5, and pin 5 → R2 → pin 24 has continuity; no short to GND, 18 MΩ).
+- **Cause: firmware.** The I2S input pins (GP17 DIN, GP18 BCLK, GP19 LRCK) were never given a pad function, so on the RP2350 they stayed isolated (default pull-down) and the PIO never saw the clocks. Fix in `firmware/src/i2s.pio`: `pio_gpio_init` + `gpio_disable_pulls` on all three inputs. The breadboard build never used I2S, so it couldn't show this.
+- Flashed with `picotool load -x` (BOOTSEL + USB, rack off). **It speaks.** First sound from the ES8388.
+- Serial after the fix: core 1 load **25.1 %**, as predicted on 2026-11-30 (about 25 %, budget 70 %).

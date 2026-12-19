@@ -47,6 +47,14 @@ static inline void i2s_duplex_program_init(PIO pio, uint sm, uint offset, uint d
     sm_config_set_out_shift(&c, false, false, 32);  // MSB first, no autopull
     sm_config_set_in_shift(&c, false, false, 32);   // MSB first, no autopush
     pio_gpio_init(pio, dout_pin);
+    // The inputs need their pads set up too: on the RP2350 a pad stays isolated
+    // (and pulled down) until a function is assigned, so without this the PIO
+    // never sees BCLK / LRCK and the audio loop waits forever (found on board
+    // v0.1, 2026-12-18: codec ok, core 1 load 0 %). No pulls: RP2350-E9.
+    for (uint p = din_pin; p < din_pin + 3; ++p) {
+        pio_gpio_init(pio, p);
+        gpio_disable_pulls(p);
+    }
     pio_sm_set_consecutive_pindirs(pio, sm, dout_pin, 1, true);
     pio_sm_set_consecutive_pindirs(pio, sm, din_pin, 3, false);
     pio_sm_init(pio, sm, offset, &c);
