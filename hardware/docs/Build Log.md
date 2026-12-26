@@ -40,3 +40,4 @@ Next: section 4, the Pico with `cvspeak.uf2`.
 - **Cause: firmware.** The I2S input pins (GP17 DIN, GP18 BCLK, GP19 LRCK) were never given a pad function, so on the RP2350 they stayed isolated (default pull-down) and the PIO never saw the clocks. Fix in `firmware/src/i2s.pio`: `pio_gpio_init` + `gpio_disable_pulls` on all three inputs. The breadboard build never used I2S, so it couldn't show this.
 - Flashed with `picotool load -x` (BOOTSEL + USB, rack off). **It speaks.** First sound from the ES8388.
 - Serial after the fix: core 1 load **25.1 %**, as predicted on 2026-11-30 (about 25 %, budget 70 %).
+- **Bank library loaded** (2026-12-18): `build/cvspeak-banks.uf2` (draft `say` voices) via `picotool load` in BOOTSEL. The BANK menu lists the six banks: the bank UF2 format works on hardware.
