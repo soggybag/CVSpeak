@@ -36,6 +36,8 @@
 #   make split BANK=banks/core TAKE=take.wav [MISSING=1] [FROM=word] [DROP=7,12] [GAP=0.3] [FORCE=1]
 #                      cut a recorded take into <word>.wav files in the bank folder
 #   make listen        speak every word and phrase of build/cvspeak-banks.cvbank into build/listen/
+#   make web           build the bank maker page (web/) into build/web (needs sdk/emsdk, see web/README.md)
+#   make web-serve     the same, then serve it at http://localhost:8123
 #   make mybank BANK=banks/mine [SAY="Reed (English (US))"]
 #                      build a bank from a folder of WAVs -> build/mine.cvbank + .uf2 (see banks/README.md)
 
@@ -84,7 +86,7 @@ ENCODER_SRC := dsp/src/lpc_format.cpp dsp/src/lpc_analysis.cpp dsp/src/lpc_encod
 RACK_USER_DIR_MAC ?= $(HOME)/Library/Application Support/Rack2
 RACK_PLUGINS := $(RACK_USER_DIR_MAC)/plugins-mac-arm64
 
-.PHONY: bank banks listen mybank script split desktop test render screens panel panel-preview schematic firmware firmware-breadboard words phrases vcv vcv-install vcv-link
+.PHONY: web web-serve web-test bank banks listen mybank script split desktop test render screens panel panel-preview schematic firmware firmware-breadboard words phrases vcv vcv-install vcv-link
 
 desktop: $(DESKTOP)/tests $(DESKTOP)/render $(DESKTOP)/lpc_encode $(DESKTOP)/ui_preview $(DESKTOP)/bank_tool
 
@@ -149,6 +151,32 @@ mybank: $(DESKTOP)/bank_tool
 bank: $(DESKTOP)/bank_tool
 	./$(DESKTOP)/bank_tool build build/builtin.cvbank
 	./$(DESKTOP)/bank_tool uf2 build/builtin.cvbank build/builtin-bank.uf2
+
+# ---- Bank maker page (web/) ---------------------------------------------------
+# Emscripten from sdk/emsdk, or whatever em++ is on the PATH (as in CI).
+EMXX ?= $(firstword $(wildcard sdk/emsdk/upstream/emscripten/em++) em++)
+WEB := build/web
+WEB_CORE := $(filter-out %_generated.cpp,$(DSP_SRC))
+WEB_LISTS := core solfege poetry chant speeches numbers-station
+$(WEB)/cvspeak.js: web/cvspeak_web.cpp $(WEB_CORE) $(DSP_HDR)
+	@mkdir -p $(@D)
+	$(EMXX) -std=c++17 -O3 -Wall -Wextra -Idsp/include -o $@ web/cvspeak_web.cpp $(WEB_CORE) \
+		-sMODULARIZE -sEXPORT_ES6 -sEXPORT_NAME=createCVSpeak -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH \
+		-sFILESYSTEM=0 -sEXPORTED_FUNCTIONS=_malloc,_free \
+		-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,HEAP32,UTF8ToString
+
+web: $(WEB)/cvspeak.js
+	@mkdir -p $(WEB)/lists
+	cp web/*.html web/*.css web/*.js $(WEB)/
+	@for b in $(WEB_LISTS); do for f in words phrases; do cat banks/$$b/$$f.txt > $(WEB)/lists/$$b.$$f.txt 2>/dev/null || true; done; done
+
+web-serve: web
+	python3 -m http.server 8123 --bind 127.0.0.1 --directory $(WEB)
+
+# The page's encoder, bank and UF2 writers against the desktop bank_tool.
+web-test: web $(DESKTOP)/bank_tool
+	@sed "s/'.\/cvspeak.js'/'.\/cvspeak.mjs'/" $(WEB)/lib.js > $(WEB)/lib.mjs && cp $(WEB)/cvspeak.js $(WEB)/cvspeak.mjs
+	node web/test.mjs; s=$$?; rm -f $(WEB)/lib.mjs $(WEB)/cvspeak.mjs; exit $$s
 
 # Word indices can shift when the vocabulary changes, so phrases are rebuilt too.
 words: $(DESKTOP)/lpc_encode tools/words.txt tools/phrases.txt tools/make_words.sh tools/make_phrases.py

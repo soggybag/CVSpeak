@@ -1,0 +1,45 @@
+# Tests the bank maker page (web/) and publishes it to GitHub Pages.
+# Needs Settings > Pages > Source: GitHub Actions. See web/README.md.
+
+name: Bank maker page
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "dsp/**", "banks/**.txt", "tools/bank_tool.cpp", "tools/wav.h", "Makefile", ".github/workflows/web.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Get Emscripten
+        run: |
+          git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git sdk/emsdk
+          sdk/emsdk/emsdk install 7.0.5
+          sdk/emsdk/emsdk activate 7.0.5
+      - run: make web-test
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency: pages
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

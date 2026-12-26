@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CVSpeak bank maker</title>
+<meta name="description" content="Record your own words for the CVSpeak speech module, hear them in its voice, and download a word bank for the module or VCV Rack.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23c4312a'/%3E%3Cpath d='M3 6h2v4H3zm4-3h2v10H7zm4 2h2v6h-2z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+
+<section class="panel" aria-label="Module preview">
+  <h1>CVSpeak bank maker</h1>
+  <p>Record words, hear them in the module's own voice, and load them into your CVSpeak.</p>
+  <canvas id="screen" width="128" height="64" role="img" aria-label="The module's screen"></canvas>
+  <div class="play">
+    <button id="speak" class="light" disabled>Speak</button>
+    <button id="stop">Stop</button>
+  </div>
+  <div id="knobs"></div>
+  <button id="resetVoice">Reset the knobs</button>
+  <p class="small">The knobs are only for listening here. A bank stores the words; you play them with the module's own knobs.</p>
+</section>
+
+<div class="work">
+  <nav id="banks" aria-label="Your banks"></nav>
+  <div class="top">
+    <label class="field">Bank name <input id="bankName" maxlength="15" autocomplete="off" spellcheck="false"></label>
+    <p id="saved" role="status"></p>
+    <div class="menu">
+      <button id="undo" disabled>Undo</button>
+      <button id="openProject">Open</button>
+      <button id="deleteBank">Delete bank</button>
+    </div>
+  </div>
+
+  <section id="wordsPart">
+    <header><h2>Words</h2><p id="wordCount"></p></header>
+    <form id="addForm" class="add">
+      <label for="addWords">Type words to add, with spaces between them</label>
+      <div class="row"><input id="addWords" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="off" placeholder="hello robot again"><button>Add</button></div>
+    </form>
+    <div class="row wrap">
+      <button id="recordMissing" class="primary" disabled>Record words</button>
+      <button id="addFiles">Add sound files</button>
+      <label class="select">Add a word list
+        <select id="lists">
+          <option value="">Choose…</option>
+          <option value="core">Core: numbers, colors, robot and synth words</option>
+          <option value="solfege">Solfège: do re mi and note names</option>
+          <option value="numbers-station">Numbers station: digits in 3 languages, NATO</option>
+          <option value="poetry">Poetry: Poe, Blake, Dickinson, Stein…</option>
+          <option value="chant">Chant: Latin Mass and Office</option>
+          <option value="speeches">Speeches: Gettysburg, FDR, Apollo…</option>
+        </select>
+      </label>
+    </div>
+    <div id="empty">
+      <h3>Start with a few words</h3>
+      <p>Type them above, choose a ready-made list, or drop sound files anywhere on this page. Each file becomes a word named after it, so <b>robot.wav</b> becomes ROBOT.</p>
+      <p>Then record each word with your microphone. Your recordings stay in this browser: nothing is uploaded.</p>
+    </div>
+    <ol id="words"></ol>
+  </section>
+
+  <section>
+    <header><h2>Phrases</h2><p>Each trigger in PHRASE mode speaks the next word</p></header>
+    <ul id="phrases"></ul>
+    <form id="phraseForm" class="add">
+      <label for="newPhrase">New phrase</label>
+      <div class="row"><input id="newPhrase" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="off" placeholder="hello I am a robot"><button>Add</button></div>
+    </form>
+    <details id="paletteBox"><summary>Build a phrase by tapping words</summary><div id="palette"></div></details>
+  </section>
+
+  <section id="download">
+    <header><h2>Download</h2><p id="total"></p></header>
+    <div id="problems"></div>
+    <h3>Banks in this download</h3>
+    <p>Loading the file replaces every bank you loaded before, so it should hold all the banks you want on the module. To keep one that isn't in the list, add the file you loaded it from: <b>.uf2</b> or <b>.cvbank</b>.</p>
+    <ul id="extras"></ul>
+    <button id="addExtra">Add a bank file</button>
+    <div class="files">
+      <div>
+        <button id="getUf2" class="primary" disabled>Download for the module</button>
+        <ol class="steps"><li>Turn the rack off.</li><li>Hold <b>BOOTSEL</b> on the Pico and plug in USB.</li><li>Drag the <b>.uf2</b> file onto the RP2350 drive.</li><li>Unplug USB, turn the rack on and choose your bank in the menu under <b>BANK</b>.</li></ol>
+      </div>
+      <div>
+        <button id="getBank" class="primary" disabled>Download for VCV Rack</button>
+        <p>Right-click the module, choose “Load word banks…” and pick the <b>.cvbank</b> file.</p>
+      </div>
+      <div>
+        <button id="getZip" disabled>Save the recordings</button>
+        <p>A <b>.zip</b> of this bank's recordings, word order and phrases. Keep it as your backup: “Open” brings it back on any computer.</p>
+      </div>
+    </div>
+  </section>
+  <footer>Only record voices you have permission to use. <a href="https://github.com/soggybag/CVSpeak">CVSpeak on GitHub</a></footer>
+</div>
+</main>
+
+<dialog id="recorder" aria-labelledby="recWord">
+  <p id="recCount"></p>
+  <h2 id="recWord"></h2>
+  <p id="recHint"></p>
+  <div id="meter" aria-hidden="true"><i></i><b hidden></b></div>
+  <p id="recStatus" role="status"></p>
+  <div class="row wrap">
+    <button id="recGo" class="primary">Start</button>
+    <button id="recBack">Redo the last word</button>
+    <button id="recSkip">Skip</button>
+    <button id="recClose">Finish</button>
+  </div>
+  <label class="field" id="micField" hidden>Microphone <select id="mic"></select></label>
+  <label class="check"><input type="checkbox" id="handsFree" checked> Hands-free: stop when I finish the word and go to the next</label>
+  <p class="small">Say each word on its own, 10 to 20 cm from the mic, in a quiet room. Keys: Space starts and stops, R redoes the last word, S skips.</p>
+</dialog>
+
+<div id="toast" role="status" hidden></div>
+<div id="drop" hidden>Drop sound files, a .zip backup or a bank file (.uf2 or .cvbank)</div>
+<input type="file" id="pick" multiple hidden>
+<noscript>This page needs JavaScript.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

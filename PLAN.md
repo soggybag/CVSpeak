@@ -175,6 +175,10 @@ Move the vocabulary out of the firmware image so words can change without a rebu
   - Bench the bank UF2 on a Pico 2 (firmware README, bring-up step 7). The UF2 family (ABSOLUTE) is unverified.
 
 ### Phase 9: Web vocabulary tool
+**First version built 2026-12-26** in `web/` (`make web-serve`, `make web-test`; details in `web/README.md`): record hands-free with the mic or add sound files, trim, hear words and phrases in the module's voice with its knobs and screen, reorder, download `.uf2` / `.cvbank` / a `.zip` of the recordings. The page holds several banks, and existing banks can be added from a `.uf2` or `.cvbank`; every download has them all, since loading one replaces what was on the module. The UF2 bank drag and drop is confirmed on hardware. Not yet: text to speech, editing a `.cvbank`, submitting community voices. The user's first bank from the page (MY WORDS) loaded and shows in the BANK menu (2026-12-26).
+
+The original plan:
+
 A static page on **GitHub Pages** (free hosting, no server, works offline once loaded).
 - **Voice sources**: record with the mic, drop in a WAV, or type text for TTS. TTS must run in the page so the audio can be captured: Piper or eSpeak NG compiled to WASM. (Browser Web Speech can't be recorded, so it's out.)
 - **Encode and preview**: the shared `dsp/` LPC encoder and decoder compiled to WASM with Emscripten, so the preview sounds exactly like the module, including Pitch, Speed and Formant.

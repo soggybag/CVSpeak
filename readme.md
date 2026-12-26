@@ -51,6 +51,10 @@ For SPEED and FORM CV, ±5 V sweeps the knob's whole range.
 
 The display is drawn 1.5× larger than the real 1.3" OLED so it's readable at 100% zoom. Right-click the module and choose **Hardware-size display** to see it at its actual size. Patches save the selected word and phrase by name, so they survive vocabulary changes. Patches from v2.0.x keep their settings.
 
+## Make your own words
+
+The bank maker page in [`web/`](web/README.md) records words in the browser, plays them in CVSpeak's voice, and makes a word bank for the module or for VCV Rack. The command line route is in [`banks/README.md`](banks/README.md).
+
 ## Building
 
 You'll need macOS with the Xcode command line tools, plus VCV Rack 2 Free from <https://vcvrack.com/Rack>. Rack 1.x can't load this plugin. Creating new words also needs macOS, for `say` and `afconvert`, but building doesn't, because the generated word data is committed.
