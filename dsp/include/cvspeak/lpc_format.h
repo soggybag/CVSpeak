@@ -11,7 +11,7 @@
 //   K1..K4  5,5,4,4  present unless repeat
 //   K5..K10 4,4,4,3,3,3  present only if voiced and not repeat
 //
-// Used by both the encoder (tools/lpc_encode) and the decoder (LpcSynth),
+// Used by both the encoder (lpc_encoder.h) and the decoder (LpcSynth),
 // so the two cannot drift apart.
 
 #include <cstdint>

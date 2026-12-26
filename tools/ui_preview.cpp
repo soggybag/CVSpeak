@@ -57,21 +57,22 @@ int main() {
     Ui ui;
     UiStatus st;
 
-    ui.settings().word = 30;  // NYARLATHOTEP: too wide for the large font
+    const int wide = Bank::builtin().findWord("INITIALIZING");
+    ui.settings().word = wide;  // too wide for the large font
     st.selected = 3;
     st.speaking = true;
     st.speakingWord = 3;
     show("Word mode, speaking", ui, st);
 
-    st.selected = 30;
+    st.selected = wide;
     st.cvOffset = -2;
     st.speaking = false;
     show("Word mode, long word, SEL CV -2", ui, st);
 
     ui.back();  // -> Phrase mode
     st = UiStatus{};
-    st.selected = 11;
-    st.seqPhrase = 11;
+    st.selected = 6;
+    st.seqPhrase = 6;
     st.speaking = true;
     st.spokenPos = 14;
     st.nextPos = 15;

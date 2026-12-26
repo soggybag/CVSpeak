@@ -2,7 +2,7 @@
 // Word banks: the vocabulary and phrases the module speaks.
 //
 // A Bank is either the built-in vocabulary (compiled into the program from
-// tools/words.txt and tools/phrases.txt) or a bank image: one binary blob,
+// banks/core by `make builtin`) or a bank image: one binary blob,
 // made by `bank_tool` or the web vocabulary tool, that the firmware reads
 // straight out of QSPI flash and VCV loads from a .cvbank file. The image is
 // read in place (no copying, no heap), so 30,000 words cost no RAM.

@@ -225,7 +225,7 @@ static void testNoVowelNoiseBursts() {
 }
 
 static void testSpeedChangesDurationNotPitch() {
-    const int w = findWord("SYNTHESIZER");
+    const int w = findWord("OSCILLATOR");
     CHECK(w >= 0);
     const size_t normal = speak(w, -1.f, 1.f).size();
     const size_t fast = speak(w, -1.f, 2.f).size();

@@ -190,6 +190,7 @@ A static page on **GitHub Pages** (free hosting, no server, works offline once l
 - A desktop app isn't needed. If it's ever wanted, the same page can be wrapped later.
 
 ### Phase 10: Shipped vocabulary
+- **CORE is the built-in bank since 2026-12-26** (`make builtin`, from `banks/core`), so one recording session covers both. The old 51-word bank is in `banks/classic`. Still the `say` draft voice until CORE is recorded.
 - **Drafted 2026-12-08** (word lists, no recordings): `banks/core`, `solfege`, `chant`, `numbers-station`, `speeches`. Each is laid out in 12-word octaves for SEL CV. `make banks SAY="..."` builds a test library (49 KB) with macOS `say`. Details and playing ideas: `banks/README.md`.
 - **Reworked 2026-12-08** after the first listen in VCV: longer phrases (8–25 words) and no one- or two-word filler. Added POETRY (Stein, Poe, Shakespeare, Blake, Carroll, Dickinson, Frost 1923, Coleridge, Lear, nursery rhymes). NUMBERS STATION became digits in English, German and Spanish, an octave apart, plus NATO and longer transmissions (including 867-5309). Order: CORE, SOLFEGE, POETRY, CHANT, SPEECHES, NUMBERS STATION.
 - `make listen` speaks every word and phrase into `build/listen/` for auditioning. A frame scan found the encoder clean on 499 of 539 drafted words; the garble heard so far comes from the `say` draft voice and the respelled Latin, German and Spanish words.

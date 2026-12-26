@@ -1,7 +1,4 @@
-# Phrase banks for Phrase mode, one phrase per line. Each TRIG speaks the
-# next word; RESET goes back to the first. Punctuation is ignored.
-# After editing, run `make words`: it speaks any new words and rebuilds the
-# phrases. (`make phrases` alone is enough if you added no new words.)
+# Words not in words.txt are added after it, in order of first use.
 I am a computer voice
 speak and spell
 say it again

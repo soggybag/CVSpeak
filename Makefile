@@ -24,8 +24,8 @@
 #
 # Hardware (KiCad 10, kicad-cli):
 #   make schematic     regenerate hardware/CVSpeak.kicad_sch from hardware/scripts/build_sch.py, then run ERC
-#   make words         regenerate dsp/src/words_generated.cpp from tools/words.txt + phrases.txt (macOS)
-#   make phrases       regenerate dsp/src/phrases_generated.cpp from tools/phrases.txt
+#   make builtin [SAY="Reed (English (US))"]
+#                      make the built-in bank (dsp/src/*_generated.cpp) from banks/core
 #   make bank          write the built-in vocabulary as build/builtin.cvbank + build/builtin-bank.uf2
 #                      (bank format: dsp/include/cvspeak/bank.h; build/desktop/bank_tool info FILE lists one)
 #   make banks [SAY="Reed (English (US))"]
@@ -80,15 +80,13 @@ DESKTOP := build/desktop
 
 DSP_SRC := $(wildcard dsp/src/*.cpp)
 DSP_HDR := $(wildcard dsp/include/cvspeak/*.h)
-# The encoder produces words_generated.cpp, so it must not link against it.
-ENCODER_SRC := dsp/src/lpc_format.cpp dsp/src/lpc_analysis.cpp dsp/src/lpc_encoder.cpp
 
 RACK_USER_DIR_MAC ?= $(HOME)/Library/Application Support/Rack2
 RACK_PLUGINS := $(RACK_USER_DIR_MAC)/plugins-mac-arm64
 
-.PHONY: web web-serve web-test bank banks listen mybank script split desktop test render screens panel panel-preview schematic firmware firmware-breadboard words phrases vcv vcv-install vcv-link
+.PHONY: web web-serve web-test bank banks listen mybank script split desktop test render screens panel panel-preview schematic firmware firmware-breadboard builtin vcv vcv-install vcv-link
 
-desktop: $(DESKTOP)/tests $(DESKTOP)/render $(DESKTOP)/lpc_encode $(DESKTOP)/ui_preview $(DESKTOP)/bank_tool
+desktop: $(DESKTOP)/tests $(DESKTOP)/render $(DESKTOP)/ui_preview $(DESKTOP)/bank_tool
 
 $(DESKTOP)/tests: tests/test_main.cpp $(DSP_SRC) $(DSP_HDR)
 	@mkdir -p $(@D)
@@ -106,10 +104,6 @@ $(DESKTOP)/bank_tool: tools/bank_tool.cpp tools/wav.h $(DSP_SRC) $(DSP_HDR)
 	@mkdir -p $(@D)
 	$(DESKTOP_CXX) $(DESKTOP_CXXFLAGS) -o $@ tools/bank_tool.cpp $(DSP_SRC)
 
-$(DESKTOP)/lpc_encode: tools/lpc_encode.cpp tools/wav.h $(ENCODER_SRC) $(DSP_HDR)
-	@mkdir -p $(@D)
-	$(DESKTOP_CXX) $(DESKTOP_CXXFLAGS) -o $@ tools/lpc_encode.cpp $(ENCODER_SRC)
-
 test: $(DESKTOP)/tests
 	./$(DESKTOP)/tests
 
@@ -119,8 +113,8 @@ render: $(DESKTOP)/render
 screens: $(DESKTOP)/ui_preview
 	./$(DESKTOP)/ui_preview
 
-# The default library, in BANK menu order.
-BANKS ?= core solfege poetry chant speeches numbers-station
+# The default library, in BANK menu order. (CORE is the built-in bank.)
+BANKS ?= solfege poetry chant speeches numbers-station
 banks: $(DESKTOP)/bank_tool
 	@mkdir -p build/banks
 	@for b in $(BANKS); do \
@@ -178,13 +172,11 @@ web-test: web $(DESKTOP)/bank_tool
 	@sed "s/'.\/cvspeak.js'/'.\/cvspeak.mjs'/" $(WEB)/lib.js > $(WEB)/lib.mjs && cp $(WEB)/cvspeak.js $(WEB)/cvspeak.mjs
 	node web/test.mjs; s=$$?; rm -f $(WEB)/lib.mjs $(WEB)/cvspeak.mjs; exit $$s
 
-# Word indices can shift when the vocabulary changes, so phrases are rebuilt too.
-words: $(DESKTOP)/lpc_encode tools/words.txt tools/phrases.txt tools/make_words.sh tools/make_phrases.py
-	bash tools/make_words.sh
-	python3 tools/make_phrases.py
-
-phrases:
-	python3 tools/make_phrases.py
+# The built-in bank: banks/core, compiled in. Without SAY it stops if a word
+# has no recording, so a release can't pick up a draft voice by accident.
+builtin: $(DESKTOP)/bank_tool
+	./$(DESKTOP)/bank_tool make banks/core build/builtin-source.cvbank $(if $(SAY),--say "$(SAY)")
+	./$(DESKTOP)/bank_tool source build/builtin-source.cvbank dsp/src/words_generated.cpp dsp/src/phrases_generated.cpp
 
 OLED_FLAG = -DCVSPEAK_SSD1306=$(if $(SSD1306),ON,OFF)
 # Breadboard audio: MCP4725 I2C DAC by default (MCP4725=0 for an ES8388 board,

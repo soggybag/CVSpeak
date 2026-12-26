@@ -1,0 +1,36 @@
+# CLASSIC: the built-in bank until 2026-12-26, when CORE replaced it.
+# Not in the default library: build it with `make mybank BANK=banks/classic`.
+zero
+one
+two
+three
+four
+five
+six
+seven
+eight
+nine
+hello
+I
+am
+a
+robot
+speak
+and
+spell
+say
+it
+again
+you
+are
+correct
+wrong
+the
+computer
+voice
+control
+synthesizer
+
+# Pronunciation overrides for words used in phrases.txt
+nyarlathotep = nyar lath oh tep
+cthulhu = kuh thoo loo

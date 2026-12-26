@@ -5,10 +5,15 @@ to 16 banks, plus the built-in one, and the **BANK** item at the top of the
 menu switches between them. You can replace the library without rebuilding
 the firmware.
 
-## The default library (draft)
+## The banks (draft)
 
 Each bank is a folder here, with `words.txt` and `phrases.txt`. They have no
 recordings yet; see "Voices" below.
+
+**CORE is the built-in bank**: it's compiled into the module and the plugin
+(`make builtin`), and the menu calls it BUILT-IN. The other five make up the
+default library. `classic/`, the built-in bank before that, is kept but isn't
+in the library.
 
 | Bank | What | SEL CV layout (one word per semitone, from the encoder's position) |
 |---|---|---|
@@ -45,7 +50,7 @@ make banks SAY="Reed (English (US))"
 
 - This builds each bank into `build/banks/<name>.cvbank`.
 - It packs them into `build/cvspeak-banks.cvbank` (for VCV) and `build/cvspeak-banks.uf2` (for the module).
-- `BANKS="core chant"` picks which banks go in, and in what order (the BANK menu order).
+- `BANKS="solfege chant"` picks which banks go in, and in what order (the BANK menu order).
 - `SAY=...` fills every word that has no recording with macOS `say`. It's for drafts only: Apple's voices may not be used in a product you sell.
 
 ## Listen to it

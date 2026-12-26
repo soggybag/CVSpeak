@@ -1,6 +1,6 @@
 #pragma once
 // LPC analysis: autocorrelation, Levinson-Durbin and pitch detection.
-// Used offline by tools/lpc_encode, and later for the real-time LPC vocoder.
+// Used offline by the word encoder (lpc_encoder.h), and later for the real-time LPC vocoder.
 //
 // Sign convention: A(z) = 1 + sum(a_i z^-i). The reflection coefficients
 // returned by levinson() drive LatticeFilter (lpc_synth.h) directly.

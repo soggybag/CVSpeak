@@ -18,7 +18,7 @@ The hardware will be an RP2350-based module with an OLED display and an encoder,
 - **Bend**: circuit-bending glitches, from bit flips in the stored speech data to stuttering frames.
 - **Carrier In**: patch any audio in and the words speak *through* it (talking synth). Blend mixes it with the internal buzz.
 - **Select CV** at one word or phrase per semitone, so a note sequencer can pick words.
-- A tiny vocabulary footprint of about 100 bytes per word. 51 words take about 5.6 KB.
+- A tiny vocabulary footprint of about 100 bytes per word. the 90 built-in words take about 10 KB.
 
 ## Download
 
@@ -97,87 +97,27 @@ The workflow attaches the four `.vcvplugin` files to a new GitHub Release. It re
 
 ## Creating words and phrases
 
-All of the vocabulary is generated from two text files:
+The built-in bank is **CORE**: 90 words and 14 phrases from [`banks/core/`](banks/core/). The module and the plugin can load up to 16 more banks. To make your own, use the bank maker page (above) or see [`banks/README.md`](banks/README.md); neither needs a rebuild.
 
-| File | Contents |
+### Change the built-in bank
+
+| In `banks/core/` | Contents |
 |---|---|
-| [`tools/phrases.txt`](tools/phrases.txt) | The phrases for Phrase mode, one per line |
-| [`tools/words.txt`](tools/words.txt) | Optional: word order, extra words, and pronunciation fixes |
-
-### Quick start
-
-1. Edit `tools/phrases.txt`, one phrase per line:
-   ```
-   hello I am a robot
-   The world is indeed comic, but the joke is on mankind
-   ```
-   Punctuation and capitalization are ignored, and lines starting with `#` are comments.
-2. Run `make words`.
-3. Run `make install` and restart Rack.
-
-`make words` finds every word used in your phrases. It speaks any word that isn't in the bank yet with macOS `say`, encodes everything, and compiles the phrases. You don't have to list words separately.
-
-### How it works
-
-```
-words.txt + phrases.txt
-   │  tools/make_phrases.py --vocabulary      (vocabulary = words.txt, then new phrase words)
-   ▼
-say / your recording → build/words/NAME.wav   (8 kHz, 16-bit mono)
-   │  build/lpc_encode                        (LPC analysis → compact bitstream)
-   ▼
-dsp/src/words_generated.cpp                   (the word bank)
-   │  tools/make_phrases.py
-   ▼
-dsp/src/phrases_generated.cpp                 (phrases as lists of word numbers)
-```
-
-For each word, the encoder:
-1. Normalizes the recording's level and trims silence off both ends.
-2. Analyzes it in 25 ms frames, measuring loudness, voiced (buzz) or unvoiced (hiss), pitch, and ten filter coefficients.
-3. Packs each frame into a few bits.
-
-It prints a summary line for each word:
-
-```
-HELLO         23 frames  119 bytes  voiced  69%  median 105.1 Hz  energy 1..11
-```
-
-A median pitch far from the others (e.g. 75 Hz when most words are around 105 Hz) usually means a creaky ending in the recording. That mostly matters when INTONE is turned up.
-
-Don't edit the two `*_generated.cpp` files by hand. They're overwritten on every run, and they're committed so the project builds without macOS.
-
-### Options
-
-**Fix a pronunciation.** In `words.txt`, write `word = how to say it`. The module still shows and stores the word's real spelling; `say` speaks the text after the `=`:
-
-```
-cthulhu = kuh thoo loo
-nyarlathotep = nyar lath oh tep
-```
-
-**Change the voice or speaking rate.** This applies to every word that isn't using a recording:
+| `words.txt` | The words, in SEL CV order (one per semitone), with optional pronunciation hints for `say` |
+| `phrases.txt` | The phrases, one per line. Words that aren't in `words.txt` are added after it |
+| `<word>.wav` | A recording of each word, any sample rate |
 
 ```sh
-VOICE="Daniel" make words
-VOICE="Fred" RATE=120 make words     # RATE is in words per minute (default 150)
-say -v '?'                           # list the installed voices
+make builtin                              # every word needs a recording
+make builtin SAY="Reed (English (US))"    # draft: macOS `say` fills in the missing ones
+make test && make install                 # and `make firmware` for the module
 ```
 
-The default voice is Reed (English (US)). Clear, low-pitched voices encode best. The 10-pole, 8 kHz model loses detail on high, breathy voices.
+`make builtin` encodes the words into `dsp/src/words_generated.cpp` and `phrases_generated.cpp`. Don't edit those by hand. They're committed so the project builds without the recordings, which aren't (`.gitignore` excludes `*.wav`).
 
-**Use your own recordings.** Save a recording as `tools/recordings/<word>.wav`, with the file name in lower case, e.g. `tools/recordings/robot.wav`. `make words` will use it instead of `say`. Any sample rate and channel count works, because `afconvert` converts it to 8 kHz mono. For best results:
-- Put one word in each file.
-- Record in a quiet room, close to the microphone.
-- Leading and trailing silence is fine, because it gets trimmed.
+**The words are still a draft made with `say`.** Apple's voices may not be used in a product you sell, so they need recording first: [`banks/RECORDING.md`](banks/RECORDING.md).
 
-Recordings aren't committed by default, because `.gitignore` excludes `*.wav`. Add `!tools/recordings/*.wav` to `.gitignore` if you want to share them.
-
-**Add words without using them in a phrase.** List them in `words.txt`, one per line. They become selectable in Word mode.
-
-**Control word order.** A word's position in the vocabulary decides which SEL CV semitone selects it in Word mode: `words.txt` order first, then new words in the order they first appear in `phrases.txt`. Inserting a word earlier in `words.txt` shifts the numbering of the words after it.
-
-**Rebuild phrases only.** If you just rearranged existing words, `make phrases` is enough. If a phrase uses a word that isn't in the bank, it says so and asks you to run `make words`.
+Moving a word changes which SEL CV note selects it. Saved patches find words by name.
 
 ### What to expect
 
@@ -192,7 +132,8 @@ LPC at 8 kHz is meant to sound robotic, and that's the charm. A few things are n
 |---|---|
 | `dsp/` | Shared C++17 DSP core: no Rack or Pico dependencies, float only, no allocation in audio code |
 | `tests/` | Unit tests for the core (`make test`) |
-| `tools/` | Word/phrase sources, encoder, render tool and generation scripts |
+| `banks/` | Word lists and phrases for the built-in bank (`core`) and the others |
+| `tools/` | Bank builder, render tool and generation scripts |
 | `src/`, `res/`, `plugin.json` | The VCV Rack 2 plugin: a thin wrapper around `dsp/`, its panel, and its manifest |
 | `firmware/` | RP2350 firmware (planned) |
 | `hardware/` | KiCad project (planned) |

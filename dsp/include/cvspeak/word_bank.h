@@ -1,7 +1,6 @@
 #pragma once
-// The built-in vocabulary and phrase banks. The data lives in
-// dsp/src/words_generated.cpp (`make words`, from tools/words.txt) and
-// dsp/src/phrases_generated.cpp (`make phrases`, from tools/phrases.txt).
+// The built-in vocabulary and phrases: the CORE bank (banks/core), compiled
+// into dsp/src/words_generated.cpp and phrases_generated.cpp by `make builtin`.
 
 #include <cstdint>
 
