@@ -71,4 +71,5 @@ Unpatched CV jacks read 0 V.
 ## Power and updates
 
 - Power: Eurorack ±12 V, 10-pin header, red stripe to −12 V.
+- The module remembers the bank, mode, word, phrase and menu settings. Leave them alone for about 5 seconds before switching off.
 - **Firmware or word banks:** switch the rack off, hold **BOOTSEL** on the Pico (on the back), plug in USB, then drag the `.uf2` onto the `RP2350` drive. A bank library goes in its own place in flash and doesn't replace the firmware.

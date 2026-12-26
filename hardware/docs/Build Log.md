@@ -41,3 +41,7 @@ Next: section 4, the Pico with `cvspeak.uf2`.
 - Flashed with `picotool load -x` (BOOTSEL + USB, rack off). **It speaks.** First sound from the ES8388.
 - Serial after the fix: core 1 load **25.1 %**, as predicted on 2026-11-30 (about 25 %, budget 70 %).
 - **Bank library loaded** (2026-12-18): `build/cvspeak-banks.uf2` (draft `say` voices) via `picotool load` in BOOTSEL. The BANK menu lists the six banks: the bank UF2 format works on hardware.
+
+### 2026-12-26: saved settings
+
+- Firmware with settings saved to flash (`firmware/src/storage.cpp`) loaded. The settings come back after a power cycle.

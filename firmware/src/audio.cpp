@@ -14,6 +14,7 @@
 #else
 #include "i2s.pio.h"
 #endif
+#include "pico/flash.h"
 #include "pico/multicore.h"
 #include "pico/rand.h"
 #include "pins.h"
@@ -55,6 +56,7 @@ const cvspeak::BankLibrary* g_library = nullptr;
 }
 
 void core1Main() {
+    flash_safe_execute_core_init();  // lets core 0 pause this core to save settings
     voice.setSampleRate(kSampleRate);
     voice.setBank(&(*g_library)[0]);
     int bank = 0;

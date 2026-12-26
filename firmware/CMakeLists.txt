@@ -31,6 +31,7 @@ add_executable(cvspeak
     src/es8388.cpp
     src/mcp4725.cpp
     src/oled.cpp
+    src/storage.cpp
     ${DSP_SOURCES}
 )
 
@@ -42,9 +43,11 @@ pico_generate_pio_header(cvspeak ${CMAKE_CURRENT_LIST_DIR}/src/i2s.pio)
 target_link_libraries(cvspeak
     pico_stdlib
     pico_multicore
+    pico_flash
     pico_rand
     hardware_adc
     hardware_clocks
+    hardware_flash
     hardware_i2c
     hardware_pio
     hardware_spi

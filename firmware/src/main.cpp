@@ -11,6 +11,7 @@
 #include "controls.h"
 #include "cvspeak/bank.h"
 #include "cvspeak/framebuffer.h"
+#include "cvspeak/settings_store.h"
 #include "cvspeak/ui.h"
 #include "es8388.h"
 #include "mcp4725.h"
@@ -21,6 +22,7 @@
 #include "pins.h"
 #include "oled.h"
 #include "shared.h"
+#include "storage.h"
 
 Shared g_shared;
 
@@ -125,14 +127,16 @@ int main() {
         reinterpret_cast<const uint8_t*>(cvspeak::bank::kXipAddress), region, &banksSkipped);
     const int flashBanks = library.count();
     library.add(cvspeak::Bank::builtin());
-    // The firmware image must end below the bank region (a bank UF2 would overwrite it).
-    const bool firmwareFits = reinterpret_cast<uintptr_t>(&__flash_binary_end) <= cvspeak::bank::kXipAddress;
+    // The firmware image must end below the saved settings and the banks.
+    const bool firmwareFits = reinterpret_cast<uintptr_t>(&__flash_binary_end) <= XIP_BASE + cvspeak::store::kFlashOffset;
+
+    cvspeak::Ui ui;
+    ui.setLibrary(&library);
+    if (firmwareFits) storage::begin(ui);  // before core 1 starts
 
     controls::init();
     audio::start(&library);
 
-    cvspeak::Ui ui;
-    ui.setLibrary(&library);
     cvspeak::Framebuffer fb;
     cvspeak::SelectCv selectCv;
     controls::Readings readings;
@@ -150,6 +154,8 @@ int main() {
         if (push.pressedEdge(readings.encoderPush)) ui.push();
         if (back.pressedEdge(readings.back)) ui.back();
         if (speak.pressedEdge(readings.speak)) g_shared.speakPresses = g_shared.speakPresses + 1;
+
+        if (firmwareFits) storage::tick(ui, g_shared.status.speaking);
 
         const cvspeak::Settings& s = ui.settings();
         const int cvOffset = selectCv.process(readings.selectCv);
@@ -188,7 +194,8 @@ int main() {
                         b.name(), b.numWords(), b.numPhrases(), flashBanks, flashBanks == 1 ? "" : "s");
             if (flashBanks == 0) std::printf(" (%s)", cvspeak::bankStatusName(bankStatus));
             if (banksSkipped) std::printf(", %d DAMAGED skipped", banksSkipped);
-            if (!firmwareFits) std::printf(", FIRMWARE OVERLAPS THE BANK REGION");
+            if (!firmwareFits) std::printf(", FIRMWARE OVERLAPS THE SETTINGS OR BANKS");
+            std::printf("; settings %s", storage::status());
             std::printf("\n");
         }
     }

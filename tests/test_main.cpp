@@ -1,6 +1,7 @@
 // Unit tests for the DSP core. Tiny self-contained runner, no dependencies.
 //   make test
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -12,6 +13,7 @@
 #include "cvspeak/lpc_format.h"
 #include "cvspeak/lpc_synth.h"
 #include "cvspeak/sequencer.h"
+#include "cvspeak/settings_store.h"
 #include "cvspeak/ui.h"
 #include "cvspeak/voice.h"
 
@@ -1039,6 +1041,107 @@ static void testResampleTo8k() {
 }
 
 // Several banks in one library; the BANK menu switches between them.
+// A flash region: writing only clears bits, as on the chip.
+struct FakeFlash {
+    std::vector<uint8_t> v = std::vector<uint8_t>(store::kRegionSize, 0xFF);
+    int erases = 0;
+    const uint8_t* data() const { return v.data(); }
+    void eraseSector(uint32_t at) {
+        CHECK(at % store::kSectorSize == 0);
+        std::fill(v.begin() + at, v.begin() + at + store::kSectorSize, 0xFF);
+        ++erases;
+    }
+    // `bytes` < 256: the power fails part way through the write.
+    void save(const Settings& s, const BankLibrary& lib, uint32_t bytes = store::kRecordSize) {
+        uint8_t r[store::kRecordSize];
+        encodeSettings(s, lib, data(), r);
+        const StoreSlot slot = nextSlot(data());
+        if (slot.erase) eraseSector(slot.offset);
+        for (uint32_t i = 0; i < bytes; ++i) v[slot.offset + i] &= r[i];
+    }
+    Settings load(const BankLibrary& lib) const {
+        const uint8_t* r = findSettings(data());
+        CHECK(r != nullptr);
+        return r ? decodeSettings(r, lib) : Settings{};
+    }
+};
+
+static void testSettingsStore() {
+    const Bank& bi = Bank::builtin();
+    const LpcWord few[] = {bi.word(3), bi.word(4), bi.word(5)};
+    const std::vector<uint8_t> tiny = writeBank(Bank::fromArrays(few, 3, nullptr, 0), "TINY");
+    BankLibrary lib;
+    CHECK(lib.addImage(tiny.data(), tiny.size()) == BankStatus::Ok && lib.add(bi));
+
+    FakeFlash f;
+    CHECK(findSettings(f.data()) == nullptr);
+    CHECK(nextSlot(f.data()).offset == 0 && !nextSlot(f.data()).erase);
+
+    Settings s;
+    s.bank = 1; s.mode = Mode::Turing; s.word = 7; s.phrase = 2; s.chirp = 0.35f; s.change = 0.95f; s.length = 13;
+    f.save(s, lib);
+    CHECK(sameSettings(f.load(lib), s));
+
+    // Every 5% step survives.
+    for (int i = 0; i <= 20; ++i) {
+        Settings p = s;
+        p.chirp = p.change = 0.05f * static_cast<float>(i);
+        FakeFlash g;
+        g.save(p, lib);
+        CHECK(sameSettings(g.load(lib), p));
+    }
+
+    // Many saves: always the newest, and an erase only once per sector.
+    for (int i = 0; i < 1000; ++i) {
+        s.word = i % bi.numWords();
+        f.save(s, lib);
+        CHECK(sameSettings(f.load(lib), s));
+    }
+    CHECK(f.erases >= 58 && f.erases <= 63);
+
+    // A power cut at any byte of the write, in any slot, keeps the save before it.
+    FakeFlash c;
+    c.save(s, lib);
+    for (int slot = 0; slot < 70; ++slot) {
+        for (uint32_t cut : {0u, 1u, 9u, 100u, 251u, 255u}) {
+            FakeFlash t = c;
+            Settings n = s;
+            n.word = (s.word + 1) % bi.numWords();
+            t.save(n, lib, cut);
+            FakeFlash whole = c;
+            whole.save(n, lib);
+            // (Missing bytes that were 0xFF anyway leave a complete record.)
+            CHECK(sameSettings(t.load(lib), t.v == whole.v ? n : s));
+            t.save(n, lib);  // and the next save works
+            CHECK(sameSettings(t.load(lib), n));
+        }
+        s.word = (s.word + 1) % bi.numWords();
+        c.save(s, lib);
+    }
+
+    // Erasing the stale sectors (at power-up) keeps the newest record.
+    for (uint32_t i = 0; i < store::kSectors; ++i)
+        if (sectorIsStale(c.data(), i)) c.eraseSector(i * store::kSectorSize);
+    CHECK(sameSettings(c.load(lib), s));
+    for (uint32_t i = 0; i < store::kSectors; ++i) CHECK(!sectorIsStale(c.data(), i));
+
+    // Other banks loaded since: found by name; a bank that has gone gives the first.
+    BankLibrary builtinOnly, tinyOnly;
+    builtinOnly.add(bi);
+    tinyOnly.addImage(tiny.data(), tiny.size());
+    const Settings moved = c.load(builtinOnly);
+    CHECK(moved.bank == 0 && moved.word == s.word && moved.phrase == s.phrase);
+    const Settings gone = c.load(tinyOnly);
+    CHECK(gone.bank == 0 && gone.word == 0 && gone.phrase == 0 && gone.mode == s.mode && gone.length == 13);
+
+    // Junk in the region isn't settings, and gets erased before use.
+    FakeFlash j;
+    for (size_t i = 0; i < j.v.size(); ++i) j.v[i] = static_cast<uint8_t>(i * 7);
+    CHECK(findSettings(j.data()) == nullptr && nextSlot(j.data()).erase && sectorIsStale(j.data(), 0));
+    j.save(s, lib);
+    CHECK(sameSettings(j.load(lib), s));
+}
+
 static void testBankLibrary() {
     const Bank& bi = Bank::builtin();
     CHECK(std::strcmp(bi.name(), "BUILT-IN") == 0);
@@ -1174,6 +1277,7 @@ int main() {
         {"resample to 8 kHz", testResampleTo8k},
         {"bank image round-trip", testBankRoundTrip},
         {"bank library + BANK menu", testBankLibrary},
+        {"saved settings (log, power cuts, other banks)", testSettingsStore},
         {"long phrase display", testLongPhraseDisplay},
         {"bank rejects bad images", testBankRejectsBadImages},
         {"voice and UI use a loaded bank", testVoiceAndUiUseLoadedBank},

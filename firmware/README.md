@@ -99,13 +99,23 @@ Two RC poles at about 16 kHz smooth the DAC's steps (it has no reconstruction fi
 | `src/mcp4725.cpp` | Breadboard audio: one I2C fast write per sample, queued in the TX FIFO without waiting |
 | `src/es8388.cpp` | Codec register setup (USB mode, master, 48 kHz, LIN1 in, LOUT1/ROUT1 out) |
 | `src/oled.cpp` | OLED setup and page writes: SH1106, or SSD1306 with `SSD1306=1` |
+| `src/storage.cpp` | Saves the settings to flash and loads them at power-up |
 | `src/controls.cpp` | Muxes, ADC, encoder (IRQ), input scaling |
 | `src/shared.h` | Data passed between the cores |
 | `src/pins.h` | Pin assignment, mirroring `hardware/docs/Pin map.md` |
 
+## Saved settings
+
+The bank, mode, word, phrase, CHIRP, CHANGE and LENGTH are saved about 3 seconds after the last change, and loaded at power-up. Knobs aren't saved: they're read from their positions.
+
+- They're in the 16 KB of flash just below the banks (0x100FC000). New firmware or new banks leave them alone.
+- The bank, word and phrase are found again by name, so they survive loading a different set of banks. If the bank has gone, the module starts on the first word of the first bank.
+- Core 1 reads words from flash, so it's paused during a write (about 0.4 ms). The save waits for silence, but only up to 30 seconds, so an EOW → TRIG loop still gets saved, with a possible faint tick. Used-up sectors are erased at power-up, before the audio starts.
+- The serial line ends with `settings none yet`, `loaded`, `saved` or `SAVE FAILED`.
+- Format and tests: `dsp/include/cvspeak/settings_store.h`, `make test`.
+
 ## Still to do
 
-- Save settings (mode, word, phrase, chirp) to flash.
 - Calibration: two-point per CV jack, and a 1V/oct routine for V/OCT.
 - Read the Carrier detect once its circuit is decided.
 - I2S by DMA if the per-sample FIFO loop costs too much CPU.
