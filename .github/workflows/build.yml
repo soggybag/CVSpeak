@@ -32,7 +32,7 @@ jobs:
     name: Unit tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run DSP core tests
         run: make test DESKTOP_CXX=g++
 
@@ -49,13 +49,13 @@ jobs:
       matrix:
         platform: [win-x64, lin-x64]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build plugin
         run: |
           export PLUGIN_DIR=$GITHUB_WORKSPACE
           pushd /home/build/rack-plugin-toolchain
           make plugin-build-${{ matrix.platform }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}
           path: /home/build/rack-plugin-toolchain/plugin-build/*.vcvplugin
@@ -74,7 +74,7 @@ jobs:
           - platform: arm64
             cross: arm64-apple-darwin
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Get Rack SDK
         run: |
           command -v zstd >/dev/null || brew install zstd  # used by `make dist`
@@ -87,7 +87,7 @@ jobs:
           export CROSS_COMPILE=${{ matrix.cross }}
           make dep
           make dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mac-${{ matrix.platform }}
           path: dist/*.vcvplugin
@@ -101,7 +101,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check tag matches plugin.json version
         run: |
           version=$(jq -r .version plugin.json)
@@ -109,12 +109,12 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME doesn't match plugin.json version v$version"
             exit 1
           fi
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
       - name: Create release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: CVSpeak ${{ github.ref_name }}
           files: artifacts/*.vcvplugin

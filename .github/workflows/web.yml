@@ -16,8 +16,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Get Emscripten
@@ -26,7 +26,7 @@ jobs:
           sdk/emsdk/emsdk install 7.0.5
           sdk/emsdk/emsdk activate 7.0.5
       - run: make web-test
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: build/web
 
@@ -42,4 +42,4 @@ jobs:
     concurrency: pages
     steps:
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
