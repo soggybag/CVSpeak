@@ -70,3 +70,18 @@ Calibration run on the module: it works, and the V/OCT octaves sound in tune by 
 The octaves track to about 1 cent; what's left is a constant offset of about −6 cents (5 mV). Accepted. Notes from about C6 up are weak, at least with FORMANT fully down.
 
 TUNE menu setting added for that offset (±50 cents, 1 cent steps). Confirmed working on the module.
+
+### 2026-12-26: CARRIER
+
+- Works with Plaits as the carrier, and sounds good (by ear). Bytebeat into CARRIER seemed to work too, in an earlier test.
+- So the ES8388's input and the patched-cable detection work.
+- Not measured: the level at TP14 (6.14) and the detect voltage at TP19 (6.12).
+
+### 2026-12-26: TRIG, RESET and output level
+
+- TRIG and RESET work (6.7, 6.9). The TRIG threshold (6.8) wasn't measured.
+- OUT on a Mordax DATA: about −4 V at the lowest, up to about +3 V at the highest, mostly below 0 V.
+- That's the expected shape. The voice itself is lopsided: over the 51 built-in words the DSP peaks at +4.5 V (median; 4.9 V at most) and −2.0 V (−3.5 V at most), with an average of 0 V. The output op-amp inverts it (×−3.4), so the tall peaks point down.
+- OUT at rest: 0 V. No buzz or whine with nothing speaking (5.5).
+
+**Unit 1 bench test done.** Everything works, and no board changes are needed for v0.2 so far. Not measured: the TRIG threshold (6.8), CVs at ±12 V (6.6), the EOW pulse (6.10, but EOW → TRIG works), and TP14 / TP19 with a carrier (6.12, 6.14).
