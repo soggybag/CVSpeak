@@ -6,6 +6,8 @@
 // stages: knobs and CVs then sit at their defaults, and BACK, SPEAK and the
 // encoder push are buttons to ground on the spare pins GP15, GP20 and GP22.
 
+#include "cvspeak/calibration.h"
+
 namespace controls {
 
 struct Readings {
@@ -20,5 +22,10 @@ struct Readings {
 void init();
 void scan(Readings& r);  // call about every 1 ms
 int takeEncoderDetents();
+
+// Used by scan() from now on (the design values until then).
+void setCalibration(const cvspeak::Calibration& c);
+// The CV inputs' ADC volts, averaged over `rounds` readings (about 0.1 ms each).
+void measureCv(float (&adcVolts)[cvspeak::kNumCvInputs], int rounds);
 
 }  // namespace controls

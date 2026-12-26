@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "cvspeak/bank.h"
+#include "cvspeak/calibration.h"
 #include "cvspeak/lpc_analysis.h"
 #include "cvspeak/lpc_encoder.h"
 #include "cvspeak/lpc_format.h"
@@ -1142,6 +1143,85 @@ static void testSettingsStore() {
     CHECK(sameSettings(j.load(lib), s));
 }
 
+static void testCalibration() {
+    using Step = CalibrationWizard::Step;
+    // An input stage with real parts: a bit off in zero and in scale.
+    Calibration real;
+    const float dz[] = {-0.011f, 0.007f, -0.015f, 0.02f, 0.003f};
+    for (int i = 0; i < kNumCvInputs; ++i) {
+        real.zero[i] += dz[i];
+        real.gain[i] *= i % 2 ? 1.013f : 0.988f;
+    }
+    float adc[kNumCvInputs];
+    auto patch = [&](int input, float volts) {
+        for (int i = 0; i < kNumCvInputs; ++i) adc[i] = real.zero[i] - (i == input ? volts * real.gain[i] : 0.f);
+    };
+
+    CalibrationWizard w{Calibration()};
+    patch(kCvSpeed, 1.f);  // a cable left in
+    w.push(adc);
+    CHECK(w.step() == Step::Zero);
+    patch(-1, 0.f);
+    w.push(adc);
+    CHECK(w.step() == Step::Voct && w.reference() == 3);
+    w.push(adc);  // nothing patched
+    CHECK(w.step() == Step::Voct);
+    patch(kCvVoct, 2.f);  // 2 V while it asks for 3
+    w.push(adc);
+    CHECK(w.step() == Step::Voct);
+    w.turn(9);
+    CHECK(w.reference() == 4);
+    patch(kCvVoct, 4.f);
+    w.push(adc);
+    CHECK(w.step() == Step::Select);
+    patch(kCvSelect, 4.f);
+    w.push(adc);
+    CHECK(w.step() == Step::Save && !w.finished());
+    const Calibration c = w.result();
+    for (float v = -4.f; v <= 4.f; v += 0.5f) {
+        patch(kCvVoct, v);
+        CHECK(std::fabs(c.volts(kCvVoct, adc[kCvVoct]) - v) < 1e-3f);  // about 1 cent
+        patch(kCvSelect, v);
+        CHECK(std::fabs(c.volts(kCvSelect, adc[kCvSelect]) - v) < 1e-3f);
+    }
+    CHECK(c.gain[kCvSpeed] == Calibration().gain[kCvSpeed] && c.zero[kCvSpeed] == real.zero[kCvSpeed]);
+    w.saved(true);
+    CHECK(w.step() == Step::Done && !w.finished());
+    w.push(adc);
+    CHECK(w.finished());
+
+    // Skipping keeps the scale from before; BACK on the first screen quits.
+    CalibrationWizard k(c);
+    patch(-1, 0.f);
+    k.push(adc);
+    k.back();
+    k.back();
+    CHECK(k.step() == Step::Save && k.result().gain[kCvVoct] == c.gain[kCvVoct]);
+    CalibrationWizard q(c);
+    q.back();
+    CHECK(q.finished() && q.step() == Step::Cancelled);
+
+    // The flash sector: the last good record counts, also after a power cut.
+    std::vector<uint8_t> flash(store::kSectorSize, 0xFF);
+    Calibration got;
+    CHECK(!findCalibration(flash.data(), got) && got.zero[0] == 1.65f);
+    for (int n = 0; n < 40; ++n) {
+        Calibration x = c;
+        x.zero[0] = 1.6f + 0.001f * static_cast<float>(n);
+        uint8_t r[store::kRecordSize];
+        encodeCalibration(x, r);
+        const StoreSlot slot = nextCalibrationSlot(flash.data());
+        CHECK(slot.erase == (n > 0 && n % 16 == 0));
+        if (slot.erase) std::fill(flash.begin(), flash.end(), 0xFF);
+        CHECK(slot.offset % store::kRecordSize == 0 && slot.offset < store::kSectorSize);
+        for (uint32_t i = 0; i < store::kRecordSize; ++i) flash[slot.offset + i] &= r[i];
+        CHECK(findCalibration(flash.data(), got) && got.zero[0] == x.zero[0] && got.gain[1] == x.gain[1]);
+    }
+    flash[nextCalibrationSlot(flash.data()).offset] = 'C';  // cut after one byte
+    CHECK(findCalibration(flash.data(), got) && got.zero[0] == 1.6f + 0.001f * 39.f);
+    CHECK(!nextCalibrationSlot(flash.data()).erase);
+}
+
 static void testBankLibrary() {
     const Bank& bi = Bank::builtin();
     CHECK(std::strcmp(bi.name(), "BUILT-IN") == 0);
@@ -1278,6 +1358,7 @@ int main() {
         {"bank image round-trip", testBankRoundTrip},
         {"bank library + BANK menu", testBankLibrary},
         {"saved settings (log, power cuts, other banks)", testSettingsStore},
+        {"CV calibration (wizard, flash record)", testCalibration},
         {"long phrase display", testLongPhraseDisplay},
         {"bank rejects bad images", testBankRejectsBadImages},
         {"voice and UI use a loaded bank", testVoiceAndUiUseLoadedBank},

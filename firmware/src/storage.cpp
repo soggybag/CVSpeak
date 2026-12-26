@@ -2,6 +2,7 @@
 
 #include <cstring>
 
+#include "cvspeak/calibration.h"
 #include "cvspeak/settings_store.h"
 #include "hardware/flash.h"
 #include "hardware/sync.h"
@@ -17,6 +18,8 @@ static_assert(store::kRecordSize == FLASH_PAGE_SIZE && store::kSectorSize == FLA
 static_assert(store::kFlashOffset % FLASH_SECTOR_SIZE == 0);
 
 const uint8_t* const kRegion = reinterpret_cast<const uint8_t*>(XIP_BASE + store::kFlashOffset);
+
+const uint8_t* const kCalibration = reinterpret_cast<const uint8_t*>(XIP_BASE + store::kCalibrationOffset);
 
 constexpr uint32_t kQuietMs = 3000;       // unchanged this long before saving
 constexpr uint32_t kPatienceMs = 30000;   // then save even while speaking (a 0.4 ms gap)
@@ -55,6 +58,18 @@ void begin(Ui& ui) {
         flash_range_erase(store::kFlashOffset + i * FLASH_SECTOR_SIZE, FLASH_SECTOR_SIZE);
         restore_interrupts(irq);
     }
+}
+
+bool loadCalibration(Calibration& c) { return findCalibration(kCalibration, c); }
+
+bool saveCalibration(const Calibration& c) {
+    encodeCalibration(c, job.record);
+    const StoreSlot slot = nextCalibrationSlot(kCalibration);
+    const uint32_t irq = save_and_disable_interrupts();  // core 1 isn't running yet
+    if (slot.erase) flash_range_erase(store::kCalibrationOffset, FLASH_SECTOR_SIZE);
+    flash_range_program(store::kCalibrationOffset + slot.offset, job.record, FLASH_PAGE_SIZE);
+    restore_interrupts(irq);
+    return std::memcmp(kCalibration + slot.offset, job.record, sizeof job.record) == 0;
 }
 
 void tick(const Ui& ui, bool speaking) {

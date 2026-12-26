@@ -114,8 +114,16 @@ The bank, mode, word, phrase, CHIRP, CHANGE and LENGTH are saved about 3 seconds
 - The serial line ends with `settings none yet`, `loaded`, `saved` or `SAVE FAILED`.
 - Format and tests: `dsp/include/cvspeak/settings_store.h`, `make test`.
 
+## Calibration
+
+Hold **BACK** while the module powers up (steps in `docs/Quick Reference.md`). It measures the zero of all five CV inputs with nothing patched, then the scale of V/OCT and SEL from a known voltage. SPEED, FORM and BEND keep the design scale. Until it's done, the design values are used.
+
+- It runs before the audio starts, and saves to its own 4 KB of flash below the settings (0x100FB000), so new firmware and new banks leave it alone.
+- It refuses a zero more than 0.06 V off at the ADC, or a scale more than 5 % off: a cable left in, or the wrong voltage.
+- The serial line ends with `calibrated` or `not calibrated`.
+- Code: `dsp/include/cvspeak/calibration.h` (steps, screens, record), `controls::measureCv()`. `make screens` prints the screens.
+
 ## Still to do
 
-- Calibration: two-point per CV jack, and a 1V/oct routine for V/OCT.
 - Read the Carrier detect once its circuit is decided.
 - I2S by DMA if the per-sample FIFO loop costs too much CPU.

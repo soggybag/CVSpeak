@@ -45,3 +45,17 @@ Next: section 4, the Pico with `cvspeak.uf2`.
 ### 2026-12-26: saved settings
 
 - Firmware with settings saved to flash (`firmware/src/storage.cpp`) loaded. The settings come back after a power cycle.
+
+### 2026-12-26: CV inputs
+
+Op-amp outputs, all within 10 mV (one meter digit) of the design:
+
+| Input | Volts in | Expected | Measured |
+|---|---|---|---|
+| V/OCT (U4 pin 1) | 0 / +1 / +2 V | 1.65 / 1.32 / 0.99 V | 1.64 / 1.31 / 0.98 V |
+| SEL (U3 pin 1) | 0 / +1 / −1 V | 1.68 / 1.56 / 1.80 V | 1.68 / 1.56 / 1.80 V |
+| SPEED, FORM, BEND (U3 pins 7, 8, 14) | 0 / +5 V | 1.68 / 1.08 V | 1.68 / 1.08 V |
+
+10 mV is 36 cents at V/OCT, so the module calibrates itself with its own ADC: hold BACK at power-up.
+
+Calibration run on the module: it works, and the V/OCT octaves sound in tune by ear. Not measured: the words are too short for a tuner.

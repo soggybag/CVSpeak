@@ -10,6 +10,7 @@
 #include "audio.h"
 #include "controls.h"
 #include "cvspeak/bank.h"
+#include "cvspeak/calibration.h"
 #include "cvspeak/framebuffer.h"
 #include "cvspeak/settings_store.h"
 #include "cvspeak/ui.h"
@@ -51,6 +52,63 @@ struct Debounce {
 [[maybe_unused]] void startCodecClock() {
     // 12 MHz straight from the crystal: the ES8388's USB mode (48 kHz = MCLK/250).
     clock_gpio_init(pins::kCodecMclk, CLOCKS_CLK_GPOUT0_CTRL_AUXSRC_VALUE_XOSC_CLKSRC, 1.f);
+}
+
+// Waits until BACK and the encoder push are both up, for good.
+[[maybe_unused]] void waitForRelease(controls::Readings& r) {
+    for (int steady = 0; steady < 30; ++steady) {
+        controls::scan(r);
+        if (r.back || r.encoderPush) steady = 0;
+        sleep_ms(1);
+    }
+}
+
+// BACK held at power-up: the calibration screens (cvspeak/calibration.h).
+// Runs before core 1 starts, so there's no audio, and flash writes are simple.
+[[maybe_unused]] void calibrate(cvspeak::Calibration& cal) {
+    controls::Readings r;
+    cvspeak::CalibrationWizard wizard(cal);
+    cvspeak::Framebuffer fb;
+    float adc[cvspeak::kNumCvInputs];
+    controls::measureCv(adc, 50);
+    wizard.render(fb, adc);
+    oled::show(fb.data());
+    waitForRelease(r);
+    controls::takeEncoderDetents();
+
+    Debounce back, push;
+    for (uint32_t ms = 0; !wizard.finished(); ++ms) {
+        controls::scan(r);
+        wizard.turn(controls::takeEncoderDetents());
+        if (push.pressedEdge(r.encoderPush)) {
+            controls::measureCv(adc, 2000);  // about 0.1 s
+            wizard.push(adc);
+        }
+        if (back.pressedEdge(r.back)) wizard.back();
+        if (wizard.step() == cvspeak::CalibrationWizard::Step::Save) {
+            const bool ok = storage::saveCalibration(wizard.result());
+            if (ok) cal = wizard.result();
+            wizard.saved(ok);
+        }
+        if (ms % kDisplayEveryMs == 0) {
+            controls::measureCv(adc, 50);
+            wizard.render(fb, adc);
+            oled::show(fb.data());
+        }
+        sleep_ms(1);
+    }
+    waitForRelease(r);  // or BACK would change the mode
+    controls::takeEncoderDetents();
+}
+
+[[maybe_unused]] bool backIsHeld() {
+    controls::Readings r;
+    for (int i = 0; i < 50; ++i) {
+        controls::scan(r);
+        if (!r.back) return false;
+        sleep_ms(1);
+    }
+    return true;
 }
 
 // Knob and CV mapping, the same as the VCV module (src/CVSpeak.cpp).
@@ -127,14 +185,23 @@ int main() {
         reinterpret_cast<const uint8_t*>(cvspeak::bank::kXipAddress), region, &banksSkipped);
     const int flashBanks = library.count();
     library.add(cvspeak::Bank::builtin());
-    // The firmware image must end below the saved settings and the banks.
-    const bool firmwareFits = reinterpret_cast<uintptr_t>(&__flash_binary_end) <= XIP_BASE + cvspeak::store::kFlashOffset;
+    // The firmware image must end below the calibration, the saved settings and the banks.
+    const bool firmwareFits = reinterpret_cast<uintptr_t>(&__flash_binary_end) <= XIP_BASE + cvspeak::store::kCalibrationOffset;
 
     cvspeak::Ui ui;
     ui.setLibrary(&library);
     if (firmwareFits) storage::begin(ui);  // before core 1 starts
 
     controls::init();
+    cvspeak::Calibration calibration;
+    bool calibrated = storage::loadCalibration(calibration);
+#ifndef CVSPEAK_BREADBOARD
+    if (firmwareFits && backIsHeld()) {
+        calibrate(calibration);
+        calibrated = storage::loadCalibration(calibration);
+    }
+#endif
+    controls::setCalibration(calibration);
     audio::start(&library);
 
     cvspeak::Framebuffer fb;
@@ -195,7 +262,7 @@ int main() {
             if (flashBanks == 0) std::printf(" (%s)", cvspeak::bankStatusName(bankStatus));
             if (banksSkipped) std::printf(", %d DAMAGED skipped", banksSkipped);
             if (!firmwareFits) std::printf(", FIRMWARE OVERLAPS THE SETTINGS OR BANKS");
-            std::printf("; settings %s", storage::status());
+            std::printf("; settings %s; %s", storage::status(), calibrated ? "calibrated" : "not calibrated");
             std::printf("\n");
         }
     }

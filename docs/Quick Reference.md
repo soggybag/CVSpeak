@@ -72,4 +72,10 @@ Unpatched CV jacks read 0 V.
 
 - Power: Eurorack ±12 V, 10-pin header, red stripe to −12 V.
 - The module remembers the bank, mode, word, phrase and menu settings. Leave them alone for about 5 seconds before switching off.
+- **Calibrate the CV inputs** (once per module, warmed up for 10 minutes):
+  1. Switch on while holding **BACK**, until CALIBRATE shows.
+  2. Unplug all five CV inputs and push the encoder.
+  3. Patch a steady, known voltage into **V/OCT**: 3 V to start with, or turn the encoder for 1–4 V. Push.
+  4. Patch the same voltage into **SEL**. Push. When it says SAVED, push again to start.
+  - BACK skips a voltage step, or quits at the first one. The tuning is only as good as the voltage: 10 mV off at 3 V is 4 cents per octave.
 - **Firmware or word banks:** switch the rack off, hold **BOOTSEL** on the Pico (on the back), plug in USB, then drag the `.uf2` onto the `RP2350` drive. A bank library goes in its own place in flash and doesn't replace the firmware.

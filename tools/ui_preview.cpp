@@ -5,13 +5,12 @@
 #include <vector>
 
 #include "cvspeak/bank.h"
+#include "cvspeak/calibration.h"
 #include "cvspeak/ui.h"
 
 using namespace cvspeak;
 
-static void show(const char* title, const Ui& ui, const UiStatus& status) {
-    Framebuffer fb;
-    ui.render(fb, status);
+static void print(const char* title, const Framebuffer& fb) {
     std::printf("%s\n+", title);
     for (int x = 0; x < Framebuffer::kWidth; ++x) std::putchar('-');
     std::printf("+\n");
@@ -25,7 +24,36 @@ static void show(const char* title, const Ui& ui, const UiStatus& status) {
     std::printf("+\n\n");
 }
 
+static void show(const char* title, const Ui& ui, const UiStatus& status) {
+    Framebuffer fb;
+    ui.render(fb, status);
+    print(title, fb);
+}
+
+static void showCalibration() {
+    CalibrationWizard w{Calibration()};
+    Framebuffer fb;
+    float adc[kNumCvInputs] = {1.32f, 1.68f, 1.68f, 1.68f, 1.68f};
+    w.push(adc);
+    w.render(fb, adc);
+    print("Calibration, a cable left in V/OCT", fb);
+    adc[0] = 1.65f;
+    w.push(adc);
+    adc[0] = 0.663f;
+    w.render(fb, adc);
+    print("Calibration, V/OCT", fb);
+    w.push(adc);
+    w.push(adc);
+    w.render(fb, adc);
+    print("Calibration, nothing in SEL", fb);
+    w.back();
+    w.saved(true);
+    w.render(fb, adc);
+    print("Calibration, saved", fb);
+}
+
 int main() {
+    showCalibration();
     Ui ui;
     UiStatus st;
 

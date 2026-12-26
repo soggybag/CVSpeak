@@ -17,11 +17,12 @@ namespace {
 constexpr float kVref = 3.3f;
 constexpr float kAdcScale = kVref / 4096.f;
 
-// Nominal input stages (hardware/docs/Pin map.md); replace with calibration.
+// Input stages (hardware/docs/Pin map.md). These are the design values in
+// cvspeak/calibration.h, used until the module is calibrated.
 // CV:    ADC volts = 1.68 - 0.12 * jack volts   (+/-10 V -> 2.88..0.48 V; 100k / 12k, bias 3V3A x 10k / 22k
 //        x 1.12; was 1.65 - 0.165 with 16k, changed 2026-12-08 to use JLC Basic parts)
 // V/OCT: ADC volts = 1.65 - 0.33 * jack volts    (+/-5 V)
-constexpr float kCvBias = 1.68f, kCvGain = 0.12f, kVoctBias = 1.65f, kVoctGain = 0.33f;
+cvspeak::Calibration calibration;
 
 constexpr float kButtonThreshold = 1.0f;   // mux buttons: below this = pressed
 constexpr float kPotSmoothing = 0.1f;      // one-pole, per 1 ms scan
@@ -48,7 +49,12 @@ float readAdc(unsigned input) {
     return static_cast<float>(adc_read()) * kAdcScale;
 }
 
-float cvVolts(float adcVolts, float gain, float bias = kCvBias) { return (bias - adcVolts) / gain; }
+void selectMux(int ch) {
+    gpio_put(pins::kMuxS0, ch & 1);
+    gpio_put(pins::kMuxS1, (ch >> 1) & 1);
+    gpio_put(pins::kMuxS2, (ch >> 2) & 1);
+    busy_wait_us(5);  // mux and RC settling
+}
 
 void smooth(float& state, float target, float k) { state += (target - state) * k; }
 #endif
@@ -103,10 +109,7 @@ void scan(Readings& r) {
 #else
     float a[8], b[8];
     for (int ch = 0; ch < 8; ++ch) {
-        gpio_put(pins::kMuxS0, ch & 1);
-        gpio_put(pins::kMuxS1, (ch >> 1) & 1);
-        gpio_put(pins::kMuxS2, (ch >> 2) & 1);
-        busy_wait_us(5);  // mux and RC settling
+        selectMux(ch);
         a[ch] = readAdc(pins::kAdcInMuxA);
         b[ch] = readAdc(pins::kAdcInMuxB);
     }
@@ -121,17 +124,38 @@ void scan(Readings& r) {
     r.back = a[A::kBack] < kButtonThreshold;
     r.encoderPush = a[A::kEncPush] < kButtonThreshold;
 
-    smooth(r.selectCv, cvVolts(b[B::kSelectCv], kCvGain), kCvSmoothing);
-    smooth(r.speedCv, cvVolts(b[B::kSpeedCv], kCvGain), kCvSmoothing);
-    smooth(r.formantCv, cvVolts(b[B::kFormantCv], kCvGain), kCvSmoothing);
-    smooth(r.bendCv, cvVolts(b[B::kBendCv], kCvGain), kCvSmoothing);
+    smooth(r.selectCv, calibration.volts(cvspeak::kCvSelect, b[B::kSelectCv]), kCvSmoothing);
+    smooth(r.speedCv, calibration.volts(cvspeak::kCvSpeed, b[B::kSpeedCv]), kCvSmoothing);
+    smooth(r.formantCv, calibration.volts(cvspeak::kCvFormant, b[B::kFormantCv]), kCvSmoothing);
+    smooth(r.bendCv, calibration.volts(cvspeak::kCvBend, b[B::kBendCv]), kCvSmoothing);
     r.speak = b[B::kSpeak] < kButtonThreshold;
     // TODO: depends on the Carrier-detect circuit (hardware/docs/Hardware Decisions.md).
     r.carrierPatched = b[B::kCarrierDetect] > 2.5f;
 
     float sum = 0.f;
     for (int i = 0; i < kVoctSamples; ++i) sum += readAdc(pins::kAdcInVoct);
-    smooth(r.voct, cvVolts(sum / kVoctSamples, kVoctGain, kVoctBias), kCvSmoothing);
+    smooth(r.voct, calibration.volts(cvspeak::kCvVoct, sum / kVoctSamples), kCvSmoothing);
+#endif
+}
+
+void setCalibration(const cvspeak::Calibration& c) { calibration = c; }
+
+void measureCv(float (&out)[cvspeak::kNumCvInputs], int rounds) {
+#ifdef CVSPEAK_BREADBOARD
+    (void)rounds;
+    for (int i = 0; i < cvspeak::kNumCvInputs; ++i) out[i] = calibration.zero[i];
+#else
+    namespace B = pins::muxB;
+    static constexpr int kChannel[cvspeak::kNumCvInputs] = {-1, B::kSelectCv, B::kSpeedCv, B::kFormantCv, B::kBendCv};
+    float sum[cvspeak::kNumCvInputs] = {};
+    for (int n = 0; n < rounds; ++n) {
+        for (int i = 0; i < cvspeak::kNumCvInputs; ++i) {
+            if (kChannel[i] >= 0) selectMux(kChannel[i]);
+            const unsigned input = kChannel[i] >= 0 ? pins::kAdcInMuxB : pins::kAdcInVoct;
+            for (int k = 0; k < 4; ++k) sum[i] += readAdc(input);
+        }
+    }
+    for (int i = 0; i < cvspeak::kNumCvInputs; ++i) out[i] = sum[i] / static_cast<float>(4 * rounds);
 #endif
 }
 
