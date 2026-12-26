@@ -42,6 +42,8 @@ int countFor(const Bank& b, Mode m) { return selectsPhrase(m) ? b.numPhrases() :
 
 int percent(float v) { return static_cast<int>(std::lround(v * 100.f)); }
 
+int clampTune(int cents) { return cents < -kMaxTune ? -kMaxTune : (cents > kMaxTune ? kMaxTune : cents); }
+
 float stepPercent(float v, int detents) {
     v = std::round(v / kPercentStep + static_cast<float>(detents)) * kPercentStep;
     return v < 0.f ? 0.f : (v > 1.f ? 1.f : v);
@@ -120,6 +122,7 @@ void Ui::clampSettings() {
     settings_.change = stepPercent(settings_.change, 0);
     if (settings_.length < TuringRegister::kMinLength) settings_.length = TuringRegister::kMinLength;
     if (settings_.length > TuringRegister::kMaxLength) settings_.length = TuringRegister::kMaxLength;
+    settings_.tune = clampTune(settings_.tune);
 }
 
 void Ui::turn(int detents) {
@@ -169,6 +172,7 @@ void Ui::editItem(int detents) {
             settings_.length = l > TuringRegister::kMaxLength ? TuringRegister::kMaxLength : l;
             break;
         }
+        case kItemTune: settings_.tune = clampTune(settings_.tune + detents); break;
         default: break;
     }
 }
@@ -309,7 +313,7 @@ void Ui::renderMenu(Framebuffer& fb) const {
     drawRight(fb, 0, editing_ ? "EDIT" : "");
     fb.hline(0, kHeaderRule, W);
 
-    constexpr int kTop = 13, kRowHeight = 10;
+    constexpr int kTop = 11, kRowHeight = 9;  // six rows just fit
     for (int i = 0; i < kNumItems; ++i) {
         const char* label = "";
         Text value;
@@ -337,6 +341,10 @@ void Ui::renderMenu(Framebuffer& fb) const {
             case kItemLength:
                 label = "LENGTH";
                 value.add(settings_.length);
+                break;
+            case kItemTune:
+                label = "TUNE";
+                value.add(settings_.tune > 0 ? "+" : "").add(settings_.tune).add(" CENTS");
                 break;
             case kItemChirp:
                 label = "CHIRP";

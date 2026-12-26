@@ -106,7 +106,7 @@ Two RC poles at about 16 kHz smooth the DAC's steps (it has no reconstruction fi
 
 ## Saved settings
 
-The bank, mode, word, phrase, CHIRP, CHANGE and LENGTH are saved about 3 seconds after the last change, and loaded at power-up. Knobs aren't saved: they're read from their positions.
+The bank, mode, word, phrase, CHIRP, CHANGE, LENGTH and TUNE are saved about 3 seconds after the last change, and loaded at power-up. Knobs aren't saved: they're read from their positions.
 
 - They're in the 16 KB of flash just below the banks (0x100FC000). New firmware or new banks leave them alone.
 - The bank, word and phrase are found again by name, so they survive loading a different set of banks. If the bank has gone, the module starts on the first word of the first bank.

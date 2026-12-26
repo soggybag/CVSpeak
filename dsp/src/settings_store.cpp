@@ -94,6 +94,7 @@ void encodeSettings(const Settings& s, const BankLibrary& library, const uint8_t
     r[31] = toPercent(s.change);
     putName(r + 32, 16, b.name());
     putName(r + 48, 32, s.word < b.numWords() ? b.wordName(s.word) : "");
+    r[80] = static_cast<uint8_t>(s.tune + kMaxTune);
     wr32(r + kCrcAt, crc32(r, kCrcAt));
 }
 
@@ -103,6 +104,7 @@ Settings decodeSettings(const uint8_t* r, const BankLibrary& library) {
     s.length = r[29];
     s.chirp = static_cast<float>(r[30]) / 100.f;
     s.change = static_cast<float>(r[31]) / 100.f;
+    s.tune = r[80] <= 2 * kMaxTune ? r[80] - kMaxTune : 0;
 
     const char* bankName = reinterpret_cast<const char*>(r + 32);
     const char* wordName = reinterpret_cast<const char*>(r + 48);
@@ -134,7 +136,7 @@ Settings decodeSettings(const uint8_t* r, const BankLibrary& library) {
 }
 
 bool sameSettings(const Settings& a, const Settings& b) {
-    return a.bank == b.bank && a.mode == b.mode && a.word == b.word && a.phrase == b.phrase && a.length == b.length &&
+    return a.bank == b.bank && a.mode == b.mode && a.word == b.word && a.phrase == b.phrase && a.length == b.length && a.tune == b.tune &&
            toPercent(a.chirp) == toPercent(b.chirp) && toPercent(a.change) == toPercent(b.change);
 }
 

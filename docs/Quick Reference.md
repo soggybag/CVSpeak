@@ -30,6 +30,7 @@ A 14 HP speech module in the spirit of the Speak & Spell: an 8 kHz LPC voice tha
 | **CHIRP** | 0–100 % | The buzz behind the voice: 0 = clean pulse (most natural), 100 = metallic TI-style chirp |
 | **CHANGE** | 0–100 % | TURING: 0 = the loop repeats, 50 % = slowly mutating, 100 % = random |
 | **LENGTH** | 2–16 | TURING: loop length in triggers |
+| **TUNE** | −50 to +50 cents | Fine tuning, added to PITCH and V/OCT |
 
 ## Knobs (all clockwise = more)
 

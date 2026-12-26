@@ -114,7 +114,7 @@ struct Debounce {
 // Knob and CV mapping, the same as the VCV module (src/CVSpeak.cpp).
 Controls mapControls(const controls::Readings& r, const cvspeak::Settings& s, const cvspeak::Selection& sel) {
     Controls c;
-    c.pitch = (-2.f + 4.f * r.pitch) + r.voct;
+    c.pitch = (-2.f + 4.f * r.pitch) + r.voct + static_cast<float>(s.tune) / 1200.f;
     c.speed = std::exp2((-2.f + 4.f * r.speed) + 0.4f * r.speedCv);
     c.formant = (-1.f + 2.f * r.formant) + 0.2f * r.formantCv;
     c.bend = r.bend + 0.1f * r.bendCv;

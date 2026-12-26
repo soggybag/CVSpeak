@@ -763,6 +763,16 @@ static void testUiNavigation() {
     CHECK(ui.cursor() == 0);  // clamps, doesn't wrap
     ui.turn(10);
     CHECK(ui.cursor() == Ui::kNumItems - 1);
+    CHECK(ui.cursor() == Ui::kItemTune);
+    ui.push();  // TUNE: 1 cent a click, clamps to +/-50
+    ui.turn(6);
+    CHECK(ui.settings().tune == 6);
+    ui.turn(-200);
+    CHECK(ui.settings().tune == -50);
+    ui.turn(200);
+    CHECK(ui.settings().tune == 50);
+    ui.push();
+    ui.turn(-1);
     CHECK(ui.cursor() == Ui::kItemLength);
     ui.push();  // LENGTH clamps to 2..16
     ui.turn(-20);
@@ -1079,7 +1089,7 @@ static void testSettingsStore() {
     CHECK(nextSlot(f.data()).offset == 0 && !nextSlot(f.data()).erase);
 
     Settings s;
-    s.bank = 1; s.mode = Mode::Turing; s.word = 7; s.phrase = 2; s.chirp = 0.35f; s.change = 0.95f; s.length = 13;
+    s.bank = 1; s.mode = Mode::Turing; s.word = 7; s.phrase = 2; s.chirp = 0.35f; s.change = 0.95f; s.length = 13; s.tune = -1;
     f.save(s, lib);
     CHECK(sameSettings(f.load(lib), s));
 
@@ -1090,6 +1100,20 @@ static void testSettingsStore() {
         FakeFlash g;
         g.save(p, lib);
         CHECK(sameSettings(g.load(lib), p));
+    }
+
+    for (int cents : {-50, -7, 0, 6, 50}) {
+        Settings p = s;
+        p.tune = cents;
+        FakeFlash g;
+        g.save(p, lib);
+        CHECK(g.load(lib).tune == cents);
+    }
+    {   // A record from before TUNE existed has 0xFF there.
+        uint8_t old[store::kRecordSize];
+        encodeSettings(s, lib, f.data(), old);
+        old[80] = 0xFF;
+        CHECK(decodeSettings(old, lib).tune == 0);
     }
 
     // Many saves: always the newest, and an erase only once per sector.

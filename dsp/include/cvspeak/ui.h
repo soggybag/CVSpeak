@@ -17,6 +17,8 @@
 
 namespace cvspeak {
 
+constexpr int kMaxTune = 50;  // cents either way
+
 struct Settings {
     int bank = 0;             // index into the bank library (menu: BANK)
     Mode mode = Mode::Word;
@@ -25,6 +27,7 @@ struct Settings {
     float chirp = 0.5f;       // excitation character
     float change = 0.f;       // Turing: CHANGE with nothing patched (SEL CV adds to it)
     int length = 8;           // Turing: loop length, 2..16 steps
+    int tune = 0;             // fine tuning in cents, added to the pitch
 };
 
 // What the TRIG will act on, from the settings and the SEL CV. Shared so the
@@ -58,7 +61,7 @@ struct UiStatus {
 class Ui {
 public:
     enum class Screen : uint8_t { Main, Menu };
-    enum Item : uint8_t { kItemBank, kItemMode, kItemChirp, kItemChange, kItemLength, kNumItems };
+    enum Item : uint8_t { kItemBank, kItemMode, kItemChirp, kItemChange, kItemLength, kItemTune, kNumItems };
 
     void turn(int detents);
     void push();

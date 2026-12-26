@@ -24,7 +24,8 @@
 //    31  u8       change, percent
 //    32  char[16] bank name
 //    48  char[32] word name
-//    80           0xFF up to:
+//    80  u8       tune, cents + 50 (0xFF in records from before it existed: 0 cents)
+//    81           0xFF up to:
 //   252  u32      CRC-32 of bytes [0, 252)
 
 #include <cstddef>

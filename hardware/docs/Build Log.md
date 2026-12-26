@@ -58,4 +58,15 @@ Op-amp outputs, all within 10 mV (one meter digit) of the design:
 
 10 mV is 36 cents at V/OCT, so the module calibrates itself with its own ADC: hold BACK at power-up.
 
-Calibration run on the module: it works, and the V/OCT octaves sound in tune by ear. Not measured: the words are too short for a tuner.
+Calibration run on the module: it works, and the V/OCT octaves sound in tune by ear. Then measured with a Mordax DATA tuner, all knobs fully down, volts from a calibrated Ornament & Crime:
+
+| V/OCT in | Target | Measured |
+|---|---|---|
+| 0 V | C2, 65.4 Hz | C2 (locks only sometimes) |
+| 1 V | C3, 130.8 Hz | 130.3 Hz (−7 cents) |
+| 2 V | C4, 261.6 Hz | 260.7 Hz (−6 cents) |
+| 3 V | C5, 523.3 Hz | C5, slightly flat |
+
+The octaves track to about 1 cent; what's left is a constant offset of about −6 cents (5 mV). Accepted. Notes from about C6 up are weak, at least with FORMANT fully down.
+
+TUNE menu setting added for that offset (±50 cents, 1 cent steps). Confirmed working on the module.
