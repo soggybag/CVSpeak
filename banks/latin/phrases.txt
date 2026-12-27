@@ -1,0 +1,31 @@
+# Famous Latin: Caesar, Horace, Virgil, Catullus, mottoes, and two modern jokes.
+# Words not in words.txt are added after it, in order of first use.
+veni vidi vici
+carpe diem quam minimum credula postero
+cogito ergo sum
+in vino veritas in aqua sanitas
+alea iacta est
+et tu Brute
+memento mori memento vivere
+errare humanum est perseverare autem diabolicum
+unus duo tres quattuor quinque sex septem octo novem decem
+amo amas amat amamus amatis amant
+tempus fugit sic transit gloria mundi
+ars longa vita brevis
+per aspera ad astra
+quis custodiet ipsos custodes
+omnia vincit amor et nos cedamus amori
+odi et amo quare id faciam fortasse requiris nescio sed fieri sentio et excrucior
+arma virumque cano Troiae qui primus ab oris
+Gallia est omnis divisa in partes tres
+ceterum censeo Carthaginem esse delendam
+caveat emptor cave canem
+si vis pacem para bellum
+ave Caesar morituri te salutant
+panem et circenses
+festina lente
+fiat lux et facta est lux
+e pluribus unum
+lorem ipsum dolor sit amet consectetur adipiscing elit
+semper ubi sub ubi
+quidquid Latine dictum sit altum videtur

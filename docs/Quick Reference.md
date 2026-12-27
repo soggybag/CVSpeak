@@ -25,7 +25,7 @@ A 14 HP speech module in the spirit of the Speak & Spell: an 8 kHz LPC voice tha
 
 | Item | Values | Does |
 |---|---|---|
-| **BANK** | BUILT-IN (numbers, colors, robot and synth words), SOLFEGE, POETRY, CHANT, SPEECHES, NUMBERS STATION | Which vocabulary is loaded |
+| **BANK** | BUILT-IN (numbers, colors, robot and synth words), SOLFEGE, POETRY, CHANT, SPEECHES, NUMBERS STATION, MEMES, LATIN, SAYINGS | Which vocabulary is loaded |
 | **MODE** | WORD / PHRASE / SCAN / TURING | Same as BACK on the main screen |
 | **CHIRP** | 0–100 % | The buzz behind the voice: 0 = clean pulse (most natural), 100 = metallic TI-style chirp |
 | **CHANGE** | 0–100 % | TURING: 0 = the loop repeats, 50 % = slowly mutating, 100 % = random |

@@ -1,0 +1,30 @@
+# SAYINGS: proverbs. One word per SEL CV semitone:
+# 0 V animals, 1 V things, then words in order of first use in phrases.txt.
+
+# 0 V: animals
+bird
+horse
+cat
+dog
+mouse
+mice
+chickens
+worm
+goose
+wolf
+fox
+sheep
+
+# 1 V: things
+fool
+money
+time
+gold
+stone
+fire
+water
+hand
+heart
+sword
+pen
+apple

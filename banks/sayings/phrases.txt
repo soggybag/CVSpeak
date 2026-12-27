@@ -1,0 +1,34 @@
+# Traditional proverbs (public domain), some with their less-known second half.
+# Words not in words.txt are added after it, in order of first use.
+a fool and his money are soon parted
+a stitch in time saves nine
+early to bed and early to rise makes a man healthy wealthy and wise
+the early bird catches the worm but the second mouse gets the cheese
+a bird in the hand is worth two in the bush
+don't count your chickens before they hatch
+when the cat's away the mice will play
+curiosity killed the cat but satisfaction brought it back
+you can lead a horse to water but you can't make it drink
+never look a gift horse in the mouth
+you can't teach an old dog new tricks
+let sleeping dogs lie
+what's good for the goose is good for the gander
+a wolf in sheep's clothing
+a rolling stone gathers no moss
+all that glitters is not gold
+where there's smoke there's fire
+people in glass houses shouldn't throw stones
+an apple a day keeps the doctor away
+the pen is mightier than the sword
+actions speak louder than words
+too many cooks spoil the broth but many hands make light work
+look before you leap but he who hesitates is lost
+out of sight out of mind but absence makes the heart grow fonder
+red sky at night sailor's delight red sky in morning sailors take warning
+the road to hell is paved with good intentions
+if it ain't broke don't fix it
+measure twice cut once
+time and tide wait for no man
+what goes up must come down
+easy come easy go
+better late than never

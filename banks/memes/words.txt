@@ -1,0 +1,43 @@
+# MEMES. One word per SEL CV semitone:
+# 0 V one-word reactions, 1 V doge and friends, then words in order of first
+# use in phrases.txt. `word = ...` is a pronunciation for --say.
+
+# 0 V: reactions
+yeet
+bruh = bruh
+oof = oof
+nope
+yolo = yo low
+lol = lawl
+wow
+stonks
+sus = suss
+based = baste
+cringe
+boomer
+
+# 1 V: doge and friends
+such
+much
+very
+many
+so
+doge = dohj
+cat
+cheezburger = cheese burger
+bucket
+chungus = chung guss
+pigeon
+grape
+
+# Pronunciations for words in the phrases
+haz = has
+ur = your
+im = I'm
+dawg = dog
+u = you
+y = why
+protec = pro tek
+attac = uh tak
+ermahgerd = er mah gerd
+smol = smoal

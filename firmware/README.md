@@ -83,7 +83,7 @@ Two RC poles at about 16 kHz smooth the DAC's steps (it has no reconstruction fi
 7. **Word banks:** on a fresh Pico, the serial line ends with `bank 1/1 BUILT-IN (90 words, 14 phrases); flash: 0 banks (not a bank)`. Then:
    - Run `make banks SAY="Reed (English (US))"`.
    - Hold BOOTSEL, plug in, and drag `build/cvspeak-banks.uf2` onto the RP2350 drive.
-   - After the reboot it should say `flash: 5 banks`, and the BANK menu should list SOLFEGE … NUMBERS STATION, then BUILT-IN.
+   - After the reboot it should say `flash: 8 banks`, and the BANK menu should list SOLFEGE … SAYINGS, then BUILT-IN.
    - Drag the firmware UF2 on again: the banks must survive.
 
    **Unverified:** the bank UF2 uses the ABSOLUTE family (0xe48bff57) so the boot ROM writes it at 0x10100000 without treating it as a program. If the drive ignores it, try the DATA family (0xe48bff58) in `tools/bank_tool.cpp`, or write it with `picotool load -o 0x10100000 build/cvspeak-banks.cvbank`.

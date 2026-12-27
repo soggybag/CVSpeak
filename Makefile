@@ -114,7 +114,7 @@ screens: $(DESKTOP)/ui_preview
 	./$(DESKTOP)/ui_preview
 
 # The default library, in BANK menu order. (CORE is the built-in bank.)
-BANKS ?= solfege poetry chant speeches numbers-station
+BANKS ?= solfege poetry chant speeches numbers-station memes latin sayings
 banks: $(DESKTOP)/bank_tool
 	@mkdir -p build/banks
 	@for b in $(BANKS); do \
@@ -151,7 +151,7 @@ bank: $(DESKTOP)/bank_tool
 EMXX ?= $(firstword $(wildcard sdk/emsdk/upstream/emscripten/em++) em++)
 WEB := build/web
 WEB_CORE := $(filter-out %_generated.cpp,$(DSP_SRC))
-WEB_LISTS := core solfege poetry chant speeches numbers-station
+WEB_LISTS := core solfege poetry chant speeches numbers-station memes latin sayings
 $(WEB)/cvspeak.js: web/cvspeak_web.cpp $(WEB_CORE) $(DSP_HDR)
 	@mkdir -p $(@D)
 	$(EMXX) -std=c++17 -O3 -Wall -Wextra -Idsp/include -o $@ web/cvspeak_web.cpp $(WEB_CORE) \

@@ -11,7 +11,7 @@ Each bank is a folder here, with `words.txt` and `phrases.txt`. They have no
 recordings yet; see "Voices" below.
 
 **CORE is the built-in bank**: it's compiled into the module and the plugin
-(`make builtin`), and the menu calls it BUILT-IN. The other five make up the
+(`make builtin`), and the menu calls it BUILT-IN. The other eight make up the
 default library. `classic/`, the built-in bank before that, is kept but isn't
 in the library.
 
@@ -23,6 +23,9 @@ in the library.
 | `chant/` CHANT | Latin Mass and Office texts | Kyrie, Gloria, Sanctus, Agnus Dei, Requiem, Dies irae, Pater noster, Ave Maria, Salve Regina, Te Deum |
 | `speeches/` SPEECHES | Public-domain oratory and Apollo radio | Gettysburg, Lincoln, Patrick Henry, Sojourner Truth, FDR, JFK, Eisenhower, Apollo 8/11/13 |
 | `numbers-station/` NUMBERS STATION | Digits in English, German and Spanish; NATO alphabet; call words | 0 V English digits + OH, ATTENTION; 1 V German; 2 V Spanish; 3 V ALFA–ZULU |
+| `memes/` MEMES | Internet memes: cheezburger, hot chip, stonks, doge, all your base | 0 V one-word reactions (YEET, BRUH…), 1 V doge and friends |
+| `latin/` LATIN | Famous Latin: Caesar, Horace, Virgil, Catullus, mottoes, SEMPER UBI SUB UBI | 0 V numbers 0–11, 1 V AMO AMAS AMAT…, 2 V life and the elements |
+| `sayings/` SAYINGS | Traditional proverbs, some with their second half | 0 V animals, 1 V things (FOOL, MONEY, TIME…) |
 
 Playing ideas:
 - **SOLFEGE:** patch one V/OCT into both V/OCT and SEL, set Intonation to 0, and
@@ -35,7 +38,10 @@ Playing ideas:
 Rights: the chant texts, the speeches and the radio lines are public domain:
 - US federal works (speeches by presidents in office, NASA transmissions);
 - texts published before 1929;
-- the liturgy.
+- the liturgy;
+- classical Latin and traditional proverbs.
+
+MEMES is different: it's short phrases people already pass around, with no song lyrics or film lines.
 
 Copyrighted speeches are left out on purpose: MLK's "I Have a Dream" is
 enforced by his estate, and Churchill's status is unclear.
