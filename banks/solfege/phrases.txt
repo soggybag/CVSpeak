@@ -1,5 +1,8 @@
 # Traditional tunes only (public domain). Sung on pitch with the SEL = V/OCT
 # trick (see banks/README.md), or spoken as rhythm.
+#
+# Performance: INTONE 0, and let V/OCT carry the tune. EOW into TRIG gives an even
+# rhythm; with a clock, leave time for the longest word.
 do re mi fa sol la ti do ti la sol fa mi re do
 do di re ri mi fa fi sol si la li ti do
 do ti te la le sol se fa mi me re ra do

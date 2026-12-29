@@ -1,5 +1,8 @@
 # Traditional proverbs (public domain), some with their less-known second half.
 # Words not in words.txt are added after it, in order of first use.
+#
+# Performance: pause where the comma would be (BIRD IN THE HAND ... WORTH TWO). SCAN and
+# TURING mix the proverbs up into new, worse advice.
 a fool and his money are soon parted
 a stitch in time saves nine
 early to bed and early to rise makes a man healthy wealthy and wise

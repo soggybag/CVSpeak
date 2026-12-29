@@ -1,6 +1,11 @@
 # MEMES. One word per SEL CV semitone:
 # 0 V one-word reactions, 1 V doge and friends, then words in order of first
 # use in phrases.txt. `word = ...` is a pronunciation for --say.
+#
+# Performance: overact. Each word is its own small joke, so change the voice from
+# word to word. YEET: throw it. BRUH: low, slow and let down. OOF: a punch to the
+# stomach. WOW: flat and unimpressed for doge. STONKS: a proud salesman. NOPE:
+# short, final. Cat words (HAZ, CHEEZBURGER, BUCKET): small and hopeful.
 
 # 0 V: reactions
 yeet

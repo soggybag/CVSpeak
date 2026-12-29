@@ -1,0 +1,28 @@
+# VOCALISE: wordless lines. All original: play your own melody into V/OCT, not
+# someone else's recorded solo.
+#
+# Performance: EOW into TRIG so nothing is cut off, INTONE at 100 % to keep the slides
+# (or 0 with a melody into V/OCT), SPEED a little down, and a long reverb.
+
+# Slow and floating: breaths and pads
+breathein breatheout breathein aah breatheout
+aah ooh ohh aah ooh mmm
+breathein oohup aah aahdown sigh
+mmm ooh aahwave ohhdown breatheout
+# A solo that builds, breaks and comes down
+ooh oohup aah aahup ohhover wail
+aahup aahover wailup wail waildown sob
+soar wail cry wailup howl waildown sigh
+ohhwave aahwave oohdown mmm breatheout
+# Voices behind a song
+doo doo dah doo doo dah oowah
+shoop shoop bop shoop shoop bop
+bah bah bah dah dah dah oowah
+lah lah nah nah lah lah nah nah hey
+# Reactions
+wow woah oh wow
+uhoh oops aww
+aha yeah hey yay
+gasp oh woah wow
+hey hey yeah yeah haha
+shh whisper shh sigh

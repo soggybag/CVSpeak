@@ -1,5 +1,8 @@
 # Famous Latin: Caesar, Horace, Virgil, Catullus, mottoes, and two modern jokes.
 # Words not in words.txt are added after it, in order of first use.
+#
+# Performance: leave a pause after each phrase, as if someone will translate. Deliver
+# the jokes (SEMPER UBI SUB UBI, QUIDQUID LATINE) with total seriousness.
 veni vidi vici
 carpe diem quam minimum credula postero
 cogito ergo sum

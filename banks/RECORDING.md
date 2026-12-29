@@ -28,7 +28,9 @@ likes clean, steady, dry speech.
   Over-articulate a little.
 - **No vocal fry or breathiness**, especially at the ends of words. A creak at
   the end turns into a chirp.
-- **Natural, not sung**, unless the bank says otherwise (CHANT: try both).
+- **Natural, not sung**, unless the bank says otherwise. Read the performance notes at the
+  top of its `words.txt` first: SOLFEGE, CHANT and VOCALISE are sung. Sing below B4 (500 Hz):
+  the encoder can't follow a higher pitch.
 - **Flubbed a word?** Say it again straight away, then carry on. You drop the
   bad take when splitting.
 

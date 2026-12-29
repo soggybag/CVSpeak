@@ -2,6 +2,14 @@
 # Set Intonation to 0 and play a melody into V/OCT: the voice chants on pitch.
 # Each `word = ...` gives an English-spelled pronunciation for --say
 # (ecclesiastical Latin). A real recorded voice will sound far better.
+#
+# Performance: sing, don't speak. One voice, one low, comfortable note for every
+# word, little or no vibrato, smooth and unhurried. Stretch the stressed vowel
+# for 1 to 2 seconds (ky-RI-e, e-LE-i-son, a-MEN) and keep consonants brief.
+# Pure Italian vowels: ah, eh, ee, oh, oo. Small words (IN, ET, TE, CUM) stay
+# short. Soften the last syllable instead of cutting it off. Record it dry, and
+# add the cathedral after the module.
+
 kyrie = keer ee ay
 eleison = eh lay ee sohn
 christe = kree stay

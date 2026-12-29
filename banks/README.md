@@ -7,11 +7,12 @@ the firmware.
 
 ## The banks (draft)
 
-Each bank is a folder here, with `words.txt` and `phrases.txt`. They have no
+Each bank is a folder here, with `words.txt` and `phrases.txt`. Both start with
+performance notes: how to say or sing the words, and how to play the phrases. They have no
 recordings yet; see "Voices" below.
 
 **CORE is the built-in bank**: it's compiled into the module and the plugin
-(`make builtin`), and the menu calls it BUILT-IN. The other eight make up the
+(`make builtin`), and the menu calls it BUILT-IN. The other nine make up the
 default library. `classic/`, the built-in bank before that, is kept but isn't
 in the library.
 
@@ -26,6 +27,7 @@ in the library.
 | `memes/` MEMES | Internet memes: cheezburger, hot chip, stonks, doge, all your base | 0 V one-word reactions (YEET, BRUH…), 1 V doge and friends |
 | `latin/` LATIN | Famous Latin: Caesar, Horace, Virgil, Catullus, mottoes, SEMPER UBI SUB UBI | 0 V numbers 0–11, 1 V AMO AMAS AMAT…, 2 V life and the elements |
 | `sayings/` SAYINGS | Traditional proverbs, some with their second half | 0 V animals, 1 V things (FOOL, MONEY, TIME…) |
+| `vocalise/` VOCALISE | A voice with no words: held vowels, slides, wails, breaths, exclamations | 0 V held notes, 1 V slides, 2 V big voices and breaths, 3 V WOW, WOAH, HEY…, 4 V backing syllables |
 
 Playing ideas:
 - **SOLFEGE:** patch one V/OCT into both V/OCT and SEL, set Intonation to 0, and
@@ -33,6 +35,8 @@ Playing ideas:
 - **CHANT:** Intonation 0, a slow melody into V/OCT, PHRASE mode clocked by EOW.
 - **NUMBERS STATION:** TURING mode on a phrase of digits, CHANGE low, LENGTH 5. Same digits in three languages, one octave apart on SEL CV.
 - **POETRY:** "a rose is a rose is a rose is a rose" in PHRASE mode clocked by EOW; TURING on a line reshuffles it.
+- **VOCALISE, a wordless solo:** PHRASE mode, EOW into TRIG, INTONE 100 %, SPEED a little down, a slow
+  melody into V/OCT and a long reverb. For a pad, use the 0 V sounds with INTONE 0 and a chord into CARRIER.
 - **CORE:** a sequencer into SEL counts, names colors, or reads out synth words.
 
 Rights: the chant texts, the speeches and the radio lines are public domain:

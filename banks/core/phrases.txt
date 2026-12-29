@@ -1,4 +1,7 @@
 # Words not in words.txt are added after it, in order of first use.
+#
+# Performance: each word is recorded once and used in every phrase here, so
+# record it neutral. The countdown gets its drama from SPEED, not the voice.
 zero one two three four five six seven eight nine ten eleven twelve
 ten nine eight seven six five four three two one zero liftoff
 one and two and three and four and one and two and three and four

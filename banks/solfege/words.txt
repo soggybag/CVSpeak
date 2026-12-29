@@ -3,6 +3,12 @@
 # note names on pitch (with the encoder on DO, 0 V = C).
 #
 # 0 V: movable-do chromatic syllables, ascending (sharps)
+#
+# Performance: sing these, don't speak them. One comfortable note for every
+# word, held 1 to 1.5 seconds, with no slide into it and little vibrato. Start
+# the consonant quickly and hold the vowel: "doh", not "doh-oo". Keep all the
+# lengths the same, since these play as notes. SHARP, FLAT, NATURAL and OCTAVE
+# can be spoken.
 do = doe
 di = dee
 re = ray

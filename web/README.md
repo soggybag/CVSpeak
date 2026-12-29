@@ -34,6 +34,10 @@ make web-test
 
 The microphone only works on `localhost` or over https.
 
+**Quiet microphones:** Firefox and Safari can deliver a Mac's microphone about 40 dB down, whatever
+System Settings shows (Firefox: bugzilla.mozilla.org 2074016). So the page judges a voice against the
+room rather than by a fixed level, and brings each recording up to a normal level.
+
 ## Publish it
 
 `.github/workflows/web.yml` tests, builds and publishes the page to GitHub Pages when a
@@ -54,3 +58,12 @@ earlier added one replaces it; one with the same name as a bank made here is ski
   words could be reordered and put in phrases but not trimmed.
 - Cutting one long take into words (`make split` does this on the desktop).
 - Sending a bank in as a community voice: needs a contributor licence first (PLAN.md).
+
+## If recording misbehaves
+
+Add `?mictest` to the address. Finish then also downloads `mic-test … dB.wav`: everything the
+microphone sent, raised to full level (the name says how quiet it was). `WordListener` in `lib.js`
+finds the words; `make web-test` runs it on simulated rooms.
+
+Known microphone quirks: Safari on a Mac opens the microphone about 35 dB down and turns it up
+3.7 to 3.9 s later (measured on 26.6, three takes), so there the page waits 4.5 s before listening.

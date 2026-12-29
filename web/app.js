@@ -1,7 +1,7 @@
 // The bank maker page: its state, screens and recording. The speech itself is
 // the module's C++ (cvspeak_web.cpp, through lib.js).
 
-import { LIMITS, loadCore, normalize, parsePhrases, parseWav, parseWords, readUf2, readZip, tokens, writeWav, writeZip } from './lib.js';
+import { highPass, LIMITS, loadCore, normalize, parsePhrases, parseWav, parseWords, readUf2, readZip, tokens, WordListener, writeWav, writeZip } from './lib.js';
 
 const $ = (id) => document.getElementById(id);
 const newId = () => Math.random().toString(36).slice(2, 10);
@@ -80,6 +80,14 @@ function undo() {
 
 function encode(w) {
   w.enc = w.audio ? core.encode(w.audio.samples.subarray(w.start, w.end), w.audio.rate) : null;
+}
+// Brings a quiet recording up to a normal level; loud ones are left alone. Browsers can
+// deliver the microphone 40 dB down (Firefox and Safari on a Mac), whatever System Settings shows.
+const LEVEL = 0.7;
+function loudEnough(samples) {
+  let peak = 0;
+  for (const v of samples) peak = Math.max(peak, Math.abs(v));
+  return peak > 0 && peak < LEVEL ? samples.map((v) => (v * LEVEL) / peak) : samples;
 }
 function setAudio(w, samples, rate, start = 0, end = samples.length) {
   let peak = 0;
@@ -667,7 +675,7 @@ function exportZip() {
     { name: 'words.txt', data: enc.encode(`# Bank: ${state.name}\n${lines.join('\n')}\n`) },
     { name: 'phrases.txt', data: enc.encode(state.phrases.map((p) => p.toLowerCase() + '\n').join('')) },
     ...state.words.filter((w) => w.audio).map((w) => ({
-      name: `${w.name.toLowerCase()}.wav`, data: writeWav(w.audio.samples.subarray(w.start, w.end), w.audio.rate) })),
+      name: `${w.name.toLowerCase()}.wav`, data: writeWav(loudEnough(w.audio.samples.subarray(w.start, w.end)), w.audio.rate) })),
   ];
   const folder = fileName();
   download(writeZip(files.map((f) => ({ ...f, name: `${folder}/${f.name}` }))), `${folder}.zip`);
@@ -786,8 +794,13 @@ function addLists(words, phrases) {
 
 // ---- recording ----------------------------------------------------------------------------------------
 
-const rec = { queue: [], at: 0, stream: null, node: null, input: null, phase: 'off', chunks: [], room: [], last: '' };
+const rec = { queue: [], at: 0, stream: null, node: null, input: null, phase: 'off', last: '', test: new URLSearchParams(location.search).has('mictest') ? [] : null };
 const BLOCK = 1024;
+// Safari on a Mac opens the microphone about 35 dB down and turns it up 3.7 to 3.9 s later
+// (measured on 26.6). Anything recorded across that jump is lost under the room's noise.
+const SAFARI = /Safari\//.test(navigator.userAgent) && !/Chrom|Firefox|FxiOS|Edg|OPR/.test(navigator.userAgent);
+const SETTLE = SAFARI ? 4.5 : 0.5;
+const SETTLING = SAFARI ? 'Stay quiet until the count ends: Safari is turning the microphone up.' : 'Stay quiet until the count ends: measuring the room.';
 
 function openRecorder(ids) {
   stop();
@@ -808,7 +821,21 @@ function showRec(status) {
   $('recBack').disabled = rec.at === 0;
   $('recSkip').disabled = !w;
   $('recClose').textContent = w ? 'Finish' : 'Close';
-  if (w) paint(core.message(rec.queue.length > 1 ? `SAY ${rec.at + 1}/${rec.queue.length}` : 'SAY', w.name, rec.phase === 'speech' ? 'RECORDING' : rec.phase === 'wait' ? 'LISTENING' : ''));
+  if (w) paint(core.message(rec.queue.length > 1 ? `SAY ${rec.at + 1}/${rec.queue.length}` : 'SAY', w.name, rec.phase === 'speech' ? 'RECORDING' : rec.phase === 'wait' ? 'SPEAK NOW' : ''));
+  showCue();
+}
+
+// The one big line: what to do now. Counts down while the microphone settles.
+function showCue() {
+  const count = rec.measuring && (rec.phase === 'wait' || rec.phase === 'speech') ? Math.max(1, Math.ceil(rec.ear.wait)) : 0;
+  const [cue, text] = !recWord() ? ['', 'All done'] : count ? ['wait', `Get ready… ${count}`]
+    : rec.phase === 'wait' ? ['speak', 'Speak now'] : rec.phase === 'speech' ? ['recording', 'Recording'] : rec.phase === 'opening' ? ['wait', 'Opening the microphone…']
+    : ['', rec.phase === 'paused' ? 'Paused' : 'Press Start'];
+  if ($('recCue').textContent === text) return;
+  $('recCue').textContent = text;
+  $('recCue').dataset.cue = cue;
+  $('recorder').classList.toggle('waiting', cue === 'wait');
+  if (count) paint(core.message('GET READY', String(count), 'QUIET PLEASE'));
 }
 
 async function openMic(deviceId) {
@@ -817,39 +844,63 @@ async function openMic(deviceId) {
   showRec('Waiting for the microphone…');
   try {
     if (!navigator.mediaDevices) throw new Error('insecure');
-    const c = audioCtx();
-    if (!rec.loaded) { await c.audioWorklet.addModule('recorder.js'); rec.loaded = true; }
+    // A new context each time: one kept from an earlier microphone or sample rate can garble the next.
+    const c = rec.ctx = new AudioContext();
+    c.resume();
+    rec.rate = c.sampleRate;
+    await c.audioWorklet.addModule('recorder.js');
     const stream = await navigator.mediaDevices.getUserMedia({ audio: {
       ...(deviceId ? { deviceId: { exact: deviceId } } : {}), echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     if (!$('recorder').open) return stream.getTracks().forEach((t) => t.stop());
+    // Firefox may hold sound back until the microphone is allowed: ask again now that it is.
+    if (c.state !== 'running') await Promise.race([c.resume(), new Promise((r) => setTimeout(r, 1000))]);
+    if (c.state !== 'running') {
+      stream.getTracks().forEach((t) => t.stop());
+      throw new Error('suspended');
+    }
     rec.stream = stream;
-    rec.room = [];
-    rec.warm = 15;  // about 0.3 s: microphones click or fade in as they open
-    rec.hp = highPass(200, c.sampleRate, 2);
+    rec.ear = new WordListener(c.sampleRate, BLOCK, SETTLE);
     rec.zeros = rec.waited = 0;
     rec.input = c.createMediaStreamSource(stream);
     rec.node = new AudioWorkletNode(c, 'recorder', { numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' });
     rec.node.port.onmessage = (e) => hear(e.data);
     rec.input.connect(rec.node);
+    clearTimeout(rec.watch);
+    rec.watch = setTimeout(() => {
+      closeMic();
+      rec.phase = 'off';
+      showRec('The microphone opened, but no sound is arriving. Press Start to try again, or restart the browser.');
+    }, 3000);
     stream.getAudioTracks()[0].onended = () => { closeMic(); rec.phase = 'off'; showRec('The microphone was disconnected.'); };
     const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
-    const current = stream.getAudioTracks()[0].getSettings().deviceId;
-    $('mic').replaceChildren(...devices.map((d, i) => h('option', { value: d.deviceId, selected: d.deviceId === current }, d.label || `Microphone ${i + 1}`)));
-    $('micField').hidden = devices.length < 2;
+    // Show the microphone in use: by id, or by name where the browser doesn't give a matching id.
+    const track = stream.getAudioTracks()[0], id = track.getSettings().deviceId;
+    const current = devices.find((d) => d.deviceId === id) || devices.find((d) => d.label === track.label);
+    $('mic').replaceChildren(
+      ...(current ? [] : [h('option', { value: '', selected: true }, track.label || 'Default microphone')]),
+      ...devices.map((d, i) => h('option', { value: d.deviceId, selected: d === current }, d.label || `Microphone ${i + 1}`)));
+    $('micField').hidden = false;
     return true;
   } catch (e) {
+    closeMic();
     rec.phase = 'off';
+    rec.choice = '';  // a chosen microphone may be gone: use the default next time
     showRec(e.name === 'NotAllowedError' ? "The browser blocked the microphone. Allow it in the address bar's site settings and press Start, or open this page in Chrome if there's no address bar."
+      : e.name === 'NotFoundError' && /Firefox/.test(navigator.userAgent) && /Mac/.test(navigator.userAgent)
+        ? 'Firefox found no microphone it may use. On a Mac that usually means macOS is blocking it: open System Settings → Privacy & Security → Microphone, turn on Firefox, then quit Firefox and open it again.'
       : e.name === 'NotFoundError' ? 'No microphone found. Plug one in, then press Start.'
+      : e.message === 'suspended' ? "The browser is holding back sound on this page. Allow audio in the address bar's site settings, then press Start."
       : "Couldn't open the microphone. Is another program using it?");
     return false;
   }
 }
 function closeMic() {
+  clearTimeout(rec.watch);
   rec.stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
   rec.input?.disconnect();
   if (rec.node) rec.node.port.onmessage = null;
-  rec.stream = rec.input = rec.node = null;
+  rec.ctx?.close().catch(() => {});
+  rec.stream = rec.input = rec.node = rec.ctx = null;
   $('meter').firstElementChild.style.transform = 'scaleX(0)';
   $('meter').lastElementChild.hidden = true;
 }
@@ -861,133 +912,62 @@ function listen() {
     closeMic();
     return showRec('');
   }
-  rec.chunks = [];
-  rec.levels = [];
-  rec.loud = rec.quiet = 0;
-  rec.top = -100;
   rec.waited = 0;
-  rec.measuring = rec.room.length < ROOM_MIN;
-  rec.skip = 6;  // ignore about 0.13 s: the key or mouse click
+  rec.measuring = $('handsFree').checked ? !rec.ear.ready : !rec.ear.settled;
+  rec.ear.listen($('handsFree').checked);
   rec.phase = $('handsFree').checked ? 'wait' : 'speech';
-  showRec($('handsFree').checked ? (rec.measuring ? 'Quiet for a moment: measuring the room…' : 'Say it now.') : 'Recording. Say it, then press Stop.');
+  showRec($('handsFree').checked ? (rec.measuring ? SETTLING : 'Say it now.') : rec.measuring ? SETTLING : 'Recording. Say it, then press Stop.');
 }
-
-// A high-pass filter (Butterworth-like biquads in a row), one sample at a time.
-function highPass(hz, rate, stages) {
-  const w = (2 * Math.PI * hz) / rate, cos = Math.cos(w), alpha = Math.sin(w) / Math.SQRT2, a0 = 1 + alpha;
-  const b = (1 + cos) / 2 / a0, a1 = (-2 * cos) / a0, a2 = (1 - alpha) / a0;
-  const s = Array.from({ length: stages }, () => [0, 0]);
-  return (x) => {
-    for (const z of s) {
-      const y = b * x + z[0];
-      z[0] = -2 * b * x - a1 * y + z[1];
-      z[1] = b * x - a2 * y;
-      x = y;
-    }
-    return x;
-  };
-}
-
-// Everything is judged against the room, not fixed levels: a laptop's microphone can
-// be 30 dB quieter than a studio one. The room's level is a low percentile of the last
-// 1.5 s heard while not speaking, so a word or a click in there doesn't raise it.
-const ROOM_MIN = 20, ROOM_MAX = 70;  // blocks: about 0.4 s and 1.5 s
-function roomLevel(levels = rec.room) {
-  if (!levels.length) return -60;
-  const sorted = [...levels].sort((a, b) => a - b);
-  return Math.max(-85, Math.min(-20, sorted[Math.floor(sorted.length * 0.3)]));
-}
-const START_DB = 10, END_DB = 6;  // above the room
 
 function hear(block) {
-  if (rec.warm > 0) { --rec.warm; return; }
-  // Levels ignore rumble and mains hum, which can be louder than the voice.
-  let sum = 0, silent = true;
-  for (const v of block) {
-    if (v !== 0) silent = false;
-    const x = rec.hp(v);
-    sum += x * x;
-  }
-  const db = 10 * Math.log10(sum / block.length + 1e-10);
-  const scale = (d) => Math.max(0, Math.min(1, (d + 80) / 70));
-  const [bar, mark] = $('meter').children;
-  bar.style.transform = `scaleX(${scale(db)})`;
-  const secs = (n) => (n * BLOCK) / ctx.sampleRate;
-  rec.zeros = silent ? rec.zeros + 1 : 0;
+  clearTimeout(rec.watch);
+  if (rec.test) rec.test.push(block);
+  const secs = (n) => (n * BLOCK) / rec.rate;
+  rec.zeros = block.every((v) => v === 0) ? rec.zeros + 1 : 0;
   if (secs(rec.zeros) > 1.5) {
     rec.zeros = 0;
     closeMic();
     rec.phase = 'off';
     return showRec('The microphone sends only silence. On a Mac, check System Settings → Privacy & Security → Microphone, and allow this browser. Then press Start.');
   }
-  if (silent) return;
-  if (rec.phase !== 'speech') {
-    rec.room.push(db);
-    if (rec.room.length > ROOM_MAX) rec.room.shift();
-  }
-  const noise = roomLevel(), hands = $('handsFree').checked;
-  mark.hidden = !hands || rec.room.length < ROOM_MIN;
-  mark.style.left = `${scale(noise + START_DB) * 100}%`;
-  if (rec.phase !== 'wait' && rec.phase !== 'speech') return;
-  if (rec.skip > 0) { --rec.skip; return; }
-  rec.chunks.push(block);
-  rec.levels.push(db);
-  if (rec.phase === 'wait') {
-    if (secs(rec.chunks.length) > 0.4) { rec.chunks.shift(); rec.levels.shift(); }  // keep a soft start
-    if (rec.room.length < ROOM_MIN) return;
-    if (rec.measuring) { rec.measuring = false; showRec('Say it now.'); }
-    rec.loud = db > noise + START_DB ? rec.loud + 1 : 0;
-    if (rec.loud >= 2) {
-      rec.phase = 'speech';
-      rec.top = db;
-      rec.quiet = 0;
-      return showRec('Recording…');
-    }
-    if (secs(++rec.waited) > 7) {
-      rec.waited = 0;
-      showRec('Still listening. Your voice should push the bar past the mark: move closer, or turn off Hands-free.');
-    }
-    return;
-  }
-  rec.top = Math.max(rec.top, db);
-  if (!hands) {
-    if (secs(rec.chunks.length) > 10) finishWord();
-    return;
-  }
-  rec.quiet = db < Math.max(noise + END_DB, rec.top - 35) ? rec.quiet + 1 : 0;
-  if (secs(rec.quiet) > 0.6) return finishWord();
-  if (secs(rec.chunks.length) > 6) {
-    // It never went quiet: the room got louder, not a long word. Measure it again.
-    rec.room = rec.levels.slice(-ROOM_MAX);
-    rec.last = '';
-    listen();
-    showRec('The room got louder, so I measured it again. Say it now.');
+  const ear = rec.ear, event = ear.push(block);
+  if (rec.measuring) showCue();
+  // The bar runs from just under the room's loud moments to 45 dB above them, however quiet the microphone.
+  const base = ear.ready ? ear.noise - 5 : -80;
+  const scale = (d) => Math.max(0, Math.min(1, (d - base) / 50));
+  const [bar, mark] = $('meter').children;
+  bar.style.transform = `scaleX(${scale(ear.level)})`;
+  mark.hidden = !ear.hands || !ear.ready;
+  mark.style.left = `${scale(ear.startAt) * 100}%`;
+  if (event === 'end' || event === 'full') return finishWord();
+  if (event === 'start') { rec.phase = 'speech'; return showRec('Recording…'); }
+  if (event === 'room') { rec.phase = 'wait'; rec.last = ''; return showRec('The room got louder, so I measured it again. Say it now.'); }
+  if (rec.phase === 'speech' && rec.measuring && ear.settled) { rec.measuring = false; showRec('Recording. Say it, then press Stop.'); }
+  if (rec.phase !== 'wait') return;
+  if (rec.measuring && ear.ready) { rec.measuring = false; showRec('Say it now.'); }
+  if (!rec.measuring && secs(++rec.waited) > 7) {
+    rec.waited = 0;
+    showRec('Still listening. Your voice should push the bar past the mark: move closer, or turn off Hands-free.');
   }
 }
 
 function finishWord() {
-  const w = recWord(), n = rec.chunks.length, rate = ctx.sampleRate;
-  const samples = new Float32Array(n * BLOCK);
-  rec.chunks.forEach((c, i) => samples.set(c, i * BLOCK));
-  const clean = highPass(75, rate, 2);  // rumble and hum: below any voice, and it would spoil the levels
-  let clipped = false;
-  samples.forEach((v, i) => { clipped ||= Math.abs(v) >= 0.999; samples[i] = clean(v); });
-  // Trim to the voice, leaving room for soft starts and endings.
-  const floor = rec.room.length >= ROOM_MIN ? roomLevel() : roomLevel(rec.levels);
-  const limit = Math.max(Math.min(floor + END_DB, rec.top - 8), rec.top - 40);
-  const first = rec.levels.findIndex((d) => d > limit), last = rec.levels.findLastIndex((d) => d > limit);
-  const voiced = ((last - first + 1) * BLOCK) / rate;
-  if (first < 0 || voiced < 0.09 || rec.top < floor + END_DB) {  // a click, or nothing
+  const w = recWord(), rate = rec.rate, word = rec.ear.take();
+  if (!word) {  // a click, or nothing
     rec.last = '';
     if ($('handsFree').checked) return listen();
     rec.phase = 'paused';
     return showRec("Didn't hear a word. Try again.");
   }
-  const start = Math.max(0, first * BLOCK - Math.round(rate * 0.05));
-  const end = Math.min(samples.length, (last + 1) * BLOCK + Math.round(rate * 0.12));
-  commit(() => { setAudio(w, samples, rate, start, end); if (clipped) w.audio.peak = 1; });
+  const { samples, start, end } = word;
+  const clean = highPass(75, rate, 2);  // rumble and hum: below any voice, and it would spoil the levels
+  let clipped = false, peak = 0;
+  samples.forEach((v, i) => { clipped ||= i >= start && i < end && Math.abs(v) >= 0.999; samples[i] = clean(v); });
+  for (let i = start; i < end; ++i) peak = Math.max(peak, Math.abs(samples[i]));
+  if (peak > 0 && peak < LEVEL) samples.forEach((v, i) => { samples[i] = Math.max(-1, Math.min(1, (v * LEVEL) / peak)); });
+  commit(() => { setAudio(w, samples, rate, start, end); w.audio.peak = clipped ? 1 : Math.min(w.audio.peak, 0.99); });
   target = { kind: 'word', id: w.id };
-  const bad = problem(w);
+  const bad = problem(w) || (word.clear < 15 ? 'Close to the room noise: move nearer the mic or find a quieter spot' : '');
   rec.last = bad ? `${w.name}: ${bad.toLowerCase()}. Press R to redo it.` : `${w.name} recorded.`;
   ++rec.at;
   if ($('handsFree').checked || !recWord()) return listen();
@@ -995,15 +975,27 @@ function finishWord() {
   showRec('Press Record for the next one.');
 }
 
+// With ?mictest in the address, Finish also downloads everything the microphone sent, untouched.
+function saveMicTest() {
+  if (!rec.test?.length) return;
+  const all = new Float32Array(rec.test.length * BLOCK);
+  rec.test.forEach((b, i) => all.set(b, i * BLOCK));
+  rec.test = [];
+  let peak = 1e-9;
+  for (const v of all) peak = Math.max(peak, Math.abs(v));
+  download([writeWav(all.map((v) => v / peak), rec.rate)], `mic-test ${(20 * Math.log10(peak)).toFixed(0)}dB.wav`);
+}
+
 async function recGo() {
   if (rec.phase === 'opening') return;
   if (rec.phase === 'wait' || rec.phase === 'speech') {
     if (rec.phase === 'speech' && !$('handsFree').checked) return finishWord();
     rec.phase = 'paused';
+    rec.ear.pause();
     return showRec('Paused.');
   }
   if (!recWord()) return;
-  if (!rec.stream && !(await openMic($('mic').value))) return;
+  if (!rec.stream && !(await openMic(rec.choice))) return;
   listen();
 }
 function recStep(by) {
@@ -1093,9 +1085,9 @@ function wire() {
   $('recSkip').onclick = () => recStep(1);
   $('recClose').onclick = () => { closeMic(); rec.phase = 'off'; $('recorder').close(); drawScreen(); };
   // The close event can arrive after the next recording has opened: leave that one alone.
-  $('recorder').onclose = () => { if ($('recorder').open) return; closeMic(); rec.phase = 'off'; drawScreen(); };
-  $('mic').onchange = async () => { if (await openMic($('mic').value)) { rec.phase = 'paused'; showRec('Ready.'); } };
-  $('handsFree').onchange = () => { if (rec.phase === 'wait' || rec.phase === 'speech') rec.phase = 'paused'; showRec(rec.stream ? 'Ready.' : ''); };
+  $('recorder').onclose = () => { if ($('recorder').open) return; closeMic(); rec.phase = 'off'; saveMicTest(); drawScreen(); };
+  $('mic').onchange = async () => { rec.choice = $('mic').value; if (await openMic(rec.choice)) { rec.phase = 'paused'; showRec('Ready.'); } };
+  $('handsFree').onchange = () => { if (rec.phase === 'wait' || rec.phase === 'speech') { rec.phase = 'paused'; rec.ear.pause(); } showRec(rec.stream ? 'Ready.' : ''); };
   document.addEventListener('keydown', (e) => {
     const typing = e.target.matches('input:not([type=checkbox], [type=range]), select, textarea');
     if ($('recorder').open) {

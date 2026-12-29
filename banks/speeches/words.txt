@@ -1,0 +1,7 @@
+# SPEECHES: no fixed layout; words come in order of first use in phrases.txt.
+#
+# Performance: a speaker filling a hall without a microphone. Slow, open and
+# deliberate, with long vowels and hard, clear consonants. Lean on the words that
+# carry meaning (LIBERTY, DEATH, PEOPLE, FEAR, MOON) and keep THE, OF and AND
+# plain. Don't imitate the real speakers: use your own voice. Apollo words
+# (HOUSTON, TRANQUILITY, EAGLE) are calm, clipped radio talk.

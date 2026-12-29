@@ -1,5 +1,9 @@
 # SAYINGS: proverbs. One word per SEL CV semitone:
 # 0 V animals, 1 V things, then words in order of first use in phrases.txt.
+#
+# Performance: a wise grandparent who has said this many times. Warm, unhurried,
+# a bit of a smile. Lean on the picture words (BIRD, WORM, STONE, GOLD, FIRE) and
+# let the small words go by lightly. Keep the endings clear.
 
 # 0 V: animals
 bird

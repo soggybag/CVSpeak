@@ -1,3 +1,7 @@
+# Performance: INTONE 0, a slow stepwise melody into V/OCT, and EOW into TRIG so long
+# words aren't cut off. For a more florid version, sing a word over several
+# notes, name it KYRIE2, and play it with INTONE up.
+
 Kyrie eleison Kyrie eleison Kyrie eleison Christe eleison Christe eleison Christe eleison Kyrie eleison Kyrie eleison Kyrie eleison
 Gloria in excelsis Deo et in terra pax hominibus bonae voluntatis
 Sanctus sanctus sanctus Dominus Deus Sabaoth pleni sunt caeli et terra gloria tua Hosanna in excelsis

@@ -118,6 +118,11 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 #recWord { font-size: clamp(36px, 9vw, 64px); margin: 6px 0; overflow-wrap: anywhere; }
 #recHint { min-height: 24px; color: var(--soft); }
 #recCount { color: var(--soft); }
+#recCue { font-size: 1.7rem; font-weight: 700; line-height: 1.2; min-height: 2.6rem; margin: 14px 0 0; padding: 6px 12px;
+  border-radius: 8px; border: 2px solid var(--line); text-align: center; font-variant-numeric: tabular-nums; }
+#recCue[data-cue="speak"] { background: #1d7a3e; border-color: #1d7a3e; color: #fff; }
+#recCue[data-cue="recording"] { background: #c4312a; border-color: #c4312a; color: #fff; }
+#recorder.waiting #recWord { opacity: .35; }
 #meter { position: relative; height: 16px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 14px 0 8px; }
 #meter i { display: block; height: 100%; width: 100%; background: var(--red); transform: scaleX(0); transform-origin: left; }
 #meter b { position: absolute; inset-block: 0; width: 3px; background: var(--ink); }

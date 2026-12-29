@@ -1,6 +1,12 @@
 # NUMBERS STATION: digits in three languages (the real stations used
 # English, German and Spanish), the NATO alphabet, and call words.
 # TURING mode on a digit phrase makes endless five-figure groups.
+#
+# Performance: a bored, precise operator who has read these lists for years. One
+# flat pitch, the same length for every digit, no feeling at all. The oddness
+# comes from the sameness. Clip the endings. ATTENTION, ACHTUNG and ATENCION are
+# one notch firmer. Say each language in its own accent if you can. NATO words:
+# stress them the standard way (ho-TEL, que-BEC, no-VEM-ber).
 
 # 0 V: English digits, plus OH and call words
 zero

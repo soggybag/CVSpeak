@@ -246,3 +246,137 @@ export async function readZip(buffer) {
   }
   return files;
 }
+
+// ---- finding words in the microphone's sound ------------------------------------------
+
+// A high-pass filter (Butterworth-like biquads in a row), one sample at a time.
+export function highPass(hz, rate, stages) {
+  const w = (2 * Math.PI * hz) / rate, cos = Math.cos(w), alpha = Math.sin(w) / Math.SQRT2, a0 = 1 + alpha;
+  const b = (1 + cos) / 2 / a0, a1 = (-2 * cos) / a0, a2 = (1 - alpha) / a0;
+  const s = Array.from({ length: stages }, () => [0, 0]);
+  return (x) => {
+    for (const z of s) {
+      const y = b * x + z[0];
+      z[0] = -2 * b * x - a1 * y + z[1];
+      z[1] = b * x - a2 * y;
+      x = y;
+    }
+    return x;
+  };
+}
+
+const rank = (levels, q) => [...levels].sort((a, b) => a - b)[Math.min(levels.length - 1, Math.floor(levels.length * q))];
+const middle = (a, b, c) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
+
+// Feed it blocks from the microphone; it says when a word starts and ends. No fixed
+// levels: microphones differ by 60 dB, and some go nearly silent between sounds, so
+// "louder than the quietest moment" means nothing. It uses instead:
+// - the room's LOUD moments (90th percentile of the last 1.5 s without a voice), to start;
+// - the voice's own level, to end: 24 dB below its loudest for 0.6 s.
+// Levels are the middle one of three blocks, so a click or a bump doesn't count.
+export class WordListener {
+  // settle: seconds to ignore after the microphone opens.
+  constructor(rate, size, settle = 0.5) {
+    this.rate = rate;
+    this.size = size;
+    this.hp = highPass(200, rate, 2);  // rumble and mains hum can be louder than the voice
+    this.room = [];
+    this.raw = [];
+    this.warm = this.blocks(settle);   // microphones click or fade in as they open
+    this.phase = 'idle';
+    this.level = -140;
+  }
+  blocks(seconds) { return Math.round((seconds * this.rate) / this.size); }
+  get settled() { return this.warm === 0; }
+  // Seconds until it can hear a word: the microphone settling, then (hands-free) the room.
+  get wait() {
+    const room = this.hands ? Math.max(0, this.blocks(0.8) - this.room.length) : 0;
+    return ((this.warm + room) * this.size) / this.rate;
+  }
+  get ready() { return this.room.length >= this.blocks(0.8); }
+  get noise() { return this.room.length ? rank(this.room, 0.9) : -60; }
+  get startAt() { return this.noise + 10; }
+
+  // hands: wait for a voice and stop after it. Otherwise it records until take().
+  listen(hands) {
+    this.hands = hands;
+    this.phase = hands ? 'wait' : 'speech';
+    this.kept = [];
+    this.levels = [];
+    this.loud = this.quiet = 0;
+    this.top = -140;
+    this.skip = this.blocks(0.13);     // the key or mouse click
+  }
+  pause() { this.phase = 'idle'; }
+
+  // Returns 'start', 'end', 'full' (time's up), 'room' (it was the room, now measured again) or ''.
+  push(block) {
+    let sum = 0;
+    for (const v of block) { const x = this.hp(v); sum += x * x; }
+    this.raw.push(10 * Math.log10(sum / block.length + 1e-14));
+    if (this.raw.length > 3) this.raw.shift();
+    const db = this.level = middle(...this.raw);
+    if (this.warm > 0) { --this.warm; return ''; }
+    if (this.phase !== 'speech') {
+      this.room.push(db);
+      if (this.room.length > this.blocks(1.5)) this.room.shift();
+    }
+    if (this.phase === 'idle') return '';
+    if (this.skip > 0) { --this.skip; return ''; }
+    this.kept.push(block);
+    this.levels.push(db);
+    if (this.phase === 'wait') {
+      if (this.kept.length > this.blocks(0.4)) { this.kept.shift(); this.levels.shift(); }  // keep a soft start
+      if (!this.ready) return '';
+      this.loud = db > this.startAt ? this.loud + 1 : 0;
+      if (this.loud < 3) return '';
+      this.room.splice(-this.loud);    // that was the voice
+      this.phase = 'speech';
+      this.top = db;
+      return 'start';
+    }
+    this.top = Math.max(this.top, db);
+    if (this.hands) {
+      this.quiet = db < Math.max(this.noise + 4, this.top - 24) ? this.quiet + 1 : 0;
+      if (this.quiet > this.blocks(0.6)) return 'end';
+    }
+    if (this.kept.length < this.blocks(10)) return '';
+    // Ten seconds of the same level isn't a word: the room got louder (a fan, a fridge).
+    const last = this.levels.slice(-this.blocks(1.5));
+    if (this.hands && rank(this.levels, 0.9) - rank(this.levels, 0.1) < 6) {
+      this.room = last;
+      this.listen(true);
+      return 'room';
+    }
+    return 'full';
+  }
+
+  // The word around the loudest moment, or null: {samples, start, end, clear}. Sounds after a
+  // gap of 0.35 s don't belong to it. clear: how far the voice stood out, in dB.
+  take() {
+    const { levels, kept, size, rate } = this;
+    this.phase = 'idle';
+    if (!levels.length) return null;
+    let noise = this.ready ? this.noise : rank(levels, 0.2) + 6;
+    // The quiet just after the word is the best sample of the room there is.
+    if (this.hands && this.quiet > this.blocks(0.6)) {
+      const after = levels.slice(-this.blocks(0.5));
+      const now = rank(after, 0.5) + 3;
+      if (now > noise) {               // the room got louder: remember that
+        noise = now;
+        this.room = [...this.room, ...after].slice(-this.blocks(1.5));
+      }
+    }
+    const at = levels.indexOf(Math.max(...levels)), top = levels[at], gap = this.blocks(0.35);
+    if (top < noise + 6) return null;
+    const limit = Math.max(Math.min(noise + 3, top - 8), top - 32);
+    let first = at, last = at;
+    for (let i = at; i >= 0 && first - i <= gap; --i) if (levels[i] > limit) first = i;
+    for (let i = at; i < levels.length && i - last <= gap; ++i) if (levels[i] > limit) last = i;
+    if ((last - first + 1) * size < 0.09 * rate) return null;
+    const samples = new Float32Array(kept.length * size);
+    kept.forEach((b, i) => samples.set(b, i * size));
+    return { samples, start: Math.max(0, (first - 1) * size - Math.round(rate * 0.05)),
+      end: Math.min(samples.length, (last + 1) * size + Math.round(rate * 0.12)), clear: top - noise };
+  }
+}

@@ -1,5 +1,9 @@
 # POETRY: public domain in the US (published before 1929). Repetition and
 # rhythm are the point: try PHRASE mode clocked by EOW, or TURING on a line.
+#
+# Performance: every word is shared by all these poems, so aim for one storyteller
+# all the way through. Stein: flat, letting the repeats do the work. Poe and
+# Shakespeare: dark and slow. Carroll: relish the nonsense, very seriously.
 
 # Gertrude Stein, "Sacred Emily", 1913
 a rose is a rose is a rose is a rose

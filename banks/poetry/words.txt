@@ -1,4 +1,11 @@
 # POETRY: no fixed layout; words come in order of first use in phrases.txt.
+#
+# Performance: read slowly and warmly, as if to one person in a quiet room. Give
+# the big words weight and length (NEVERMORE, TOMORROW, DEEP, DEATH), and keep
+# the small ones light and short (A, IS, THE, AND), or every line will plod.
+# Roll or lean on the r in TYGER, BURNING and BRIGHT. For a second reading of a
+# word, give it its own name (SLEEP2) and use that name in the phrase.
+
 # Pronunciations for --say where the voice stumbles:
 quoth = kwohth
 'twas = twuz

@@ -3,6 +3,11 @@
 # then words in order of first use in phrases.txt.
 # `word = ...` is a pronunciation for --say, in church (Italian) style like
 # CHANT: "vee chee", not the classical "wee kee".
+#
+# Performance: a Roman reading an inscription aloud: grand, slow, sure of it. Speak
+# rather than sing (CHANT is the sung one). Stress the second-last or third-last
+# syllable (ve-RI-tas, FU-git, per-se-ve-RA-re), and roll the r. AMO AMAS AMAT
+# is a class reciting: even, sing-song, a little bored.
 
 # 0 V: nothing, then 1-11
 nihil = nee hill

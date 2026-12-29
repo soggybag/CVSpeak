@@ -1,6 +1,12 @@
 # CORE: the everyday bank. Laid out in octaves, so SEL CV (one word per
 # semitone) lands on a family: 0 V numbers, 1 V colors, 2 V robot,
 # 3 V synth words, 4 V and up everything else.
+#
+# Performance: a calm, even announcer. Same pitch, distance and pace for every
+# word, so any two sound right side by side. Let each word fall slightly at the
+# end, except numbers: keep those level, since they get strung together.
+# Robot words: flat and unhurried, no acting. WARNING, DANGER and ERROR can be
+# firmer, but not louder. Finish the consonants: GATE, CLOCK, POINT, STOP.
 
 # 0 V: numbers 0-11
 zero

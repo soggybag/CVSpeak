@@ -1,0 +1,90 @@
+# VOCALISE: a voice with no words. Held vowels, slides, cries, breaths and
+# exclamations. One sound per SEL CV semitone, in octaves of 12:
+# 0 V held notes, 1 V slides, 2 V big voices and breaths, 3 V exclamations,
+# 4 V backing-vocal syllables.
+#
+# Performance: this bank is all performance, so commit to it. Record in one key.
+# - Stay below B4 (500 Hz). The encoder loses the pitch above that, so sing the
+#   high wails lower and play them up with V/OCT.
+# - Held notes (0 V): 2 to 3 seconds, steady, one vowel, no vibrato. These become
+#   the pads.
+# - Slides (1 V): UP starts low and climbs about a fifth. DOWN falls away and fades.
+#   OVER climbs and comes back. WAVE holds, then opens into a wide, slow vibrato.
+# - Big voices (2 V): start soft, open the mouth as it grows, let it crack. Step back
+#   from the mic for the loud ones so they don't clip.
+# - Breaths: close to the mic, slow and noisy. They come out as shaped hiss.
+# - Exclamations (3 V): quick and real. Think of something that makes you say it.
+# - Record dry. The space comes from reverb and delay after the module.
+# - The page's hands-free mode suits sounds up to 5 seconds. For longer ones, turn it
+#   off: you get up to 10.
+# `word = ...` is a pronunciation for --say, which can't do any of this justice.
+
+# 0 V: held notes
+aah = ah
+ooh = ooh
+ohh = oh
+eee = ee
+ehh = eh
+uhh = uh
+aww = aw
+mmm = mm
+nnn = nn
+ahoo = ah ooh
+ooah = ooh ah
+laa = lah
+
+# 1 V: slides
+aahup = ah
+aahdown = ah
+aahover = ah
+aahwave = ah
+oohup = ooh
+oohdown = ooh
+oohover = ooh
+oohwave = ooh
+ohhup = oh
+ohhdown = oh
+ohhover = oh
+ohhwave = oh
+
+# 2 V: big voices and breaths
+wail = ah
+wailup = ah
+waildown = ah
+soar = ooh ah
+cry = oh
+howl = ow ooh
+sob = uh huh
+sigh = hah
+gasp = huh
+breathein = hih
+breatheout = hoo
+whisper = hah
+
+# 3 V: exclamations
+wow
+woah = whoa
+oh
+ah
+hey
+yeah
+uhoh = uh oh
+oops
+aha = ah hah
+haha = hah hah
+yay
+shh = shush
+
+# 4 V: backing vocals
+doo
+dah
+bah
+lah
+nah
+wah
+dee
+dum
+hum = hmm
+oowah = ooh wah
+shoop
+bop

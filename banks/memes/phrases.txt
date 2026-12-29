@@ -1,5 +1,8 @@
 # Internet memes. No song lyrics or film lines (see RECORDING.md).
 # Words not in words.txt are added after it, in order of first use.
+#
+# Performance: the straighter the timing, the funnier. Give the last word of each
+# phrase room. INTONE at 100 % keeps the acting.
 I can haz cheezburger
 all they know is charge they phone eat hot chip and lie
 all your base are belong to us

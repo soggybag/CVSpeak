@@ -2,6 +2,9 @@
 # by presidents in office, NASA transmissions) and texts from before 1929.
 # Not MLK's "I Have a Dream" or Churchill: their estates hold the copyright.
 # One sentence (or clause) per phrase keeps them playable.
+#
+# Performance: words are shared between speeches, so keep one voice for all of them.
+# Play it slow, and leave gaps between phrases where the crowd would be.
 
 # Lincoln, Gettysburg Address, 1863
 four score and seven years ago our fathers brought forth on this continent a new nation
