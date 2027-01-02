@@ -32,7 +32,7 @@ The display and menu are shared code: VCV draws the same 128×64 pixels the hard
 |---|---|
 | **Encoder** (SELECT) | Main screen: turn to choose the word (Word mode) or phrase (Phrase mode). Click to open the menu. Drag up and down or use the scroll wheel to turn it. |
 | **BACK** | Main screen: switches between Word and Phrase mode. In the menu: stops editing, then leaves the menu. |
-| **Menu** | MODE (Word / Phrase) and CHIRP (excitation character, from clean to TI-style buzz). Turn to pick a setting, click to edit it, turn to change it, click or BACK when done. |
+| **Menu** | MODE (Word / Phrase), TRIG (a trigger during a word: CUT it off, or SKIP the trigger) and CHIRP (excitation character, from clean to TI-style buzz). Turn to pick a setting, click to edit it, turn to change it, click or BACK when done. |
 | **INTONE** | 0% = monotone at the set pitch, 100% = the recorded pitch contour. |
 | **PITCH** / **V/OCT** | Speaking pitch. The word's median pitch lands on this note (default C3). |
 | **SPEED** | How fast the word is spoken, without changing pitch. |

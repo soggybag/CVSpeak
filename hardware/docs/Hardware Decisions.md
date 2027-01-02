@@ -7,7 +7,7 @@ Decisions made with Mitchell for the first board (dev board v0). The VCV plugin 
 | Topic | Decision |
 |---|---|
 | Boards | **One PCB + front panel**, as in Palimpsest. Panel parts (jacks, pots, encoder, buttons, OLED, LED) go on the front. The Pico 2 (on female headers), the power header and all SMD parts go on the back, and JLC assembles the back side. 14 HP: the board is about 66 × 100 mm, clear of the rails (top and bottom 10 mm). |
-| MCU | **Raspberry Pi Pico 2 module** (RP2350A) on female headers for v0. This keeps USB and BOOTSEL reachable and avoids the riskiest SMD work. Chip-down RP2350 is for v1, to cut cost. |
+| MCU | **Raspberry Pi Pico 2 module** (RP2350A) on female headers for v0. This keeps USB and BOOTSEL reachable and avoids the riskiest SMD work. ~~Chip-down RP2350 is for v1, to cut cost.~~ Kept for V2 too (2026-12-29, see the end). |
 | Codec | **ES8388** (Everest, QFN-28 4×4, LCSC C365736, Extended part, about $1.10, around 15k in stock on 2026-11-07; 2026-11-25: 33,977 at LCSC ($1.12 each), 34,846 in the JLC assembly library, Extended, MSL 3). One chip covers Carrier In and the audio out. PCM3060 was the alternative: better known in Eurorack (Daisy Seed 1.2), but $3–5 with only a few hundred in stock. |
 | Codec clock | **USB mode: MCLK = 12 MHz, Fs = MCLK/250 = 48 kHz.** The Pico 2's 12 MHz crystal is brought out on GPIO21 (GPOUT0), so the clock is exact and needs no extra parts. The ES8388 is the **I2S master** (it makes BCLK and LRCK from MCLK); the RP2350 receives and sends data with PIO. |
 | Levels | Doepfer A-100 levels, as on Palimpsest: CV inputs ±10 V at 100k, gates trigger at about 2.4 V (changed from 1.2 V on 2026-11-30), outputs through 1k. V/OCT is the exception (see below). |
@@ -264,3 +264,7 @@ Found while writing the Bytebeat firmware, which copied this CV stage, while v0.
 Left alone: J1 TRIG and J2 RESET (gate inputs: a floating input is already off), J8 CARRIER (its TN is the insertion detect), J9 / J10 (outputs). No firmware change: `kCvBias` / `kVoctBias` already assume 0 V in.
 
 ERC 0. DRC (zones refilled, board saved): 0 unconnected, parity clean, errors unchanged (34 OLED pth-in-courtyard, 6 jack courtyards). The script and the edited schematic give the same connectivity. Fixed in v0.1 itself (version unchanged); `make_fab.py` rerun, so `production/` has the corrected gerbers to re-upload before submitting.
+
+## 2026-12-29: V2
+
+**Pico 2 stays for V2 (2026-12-29).** The RP2350 won't move onto the main board: at 5 to 50 boards it would save at most about $3 per module (estimate), and it adds layout risk to a board that works. A socketed Pico is also a $5 swap if it fails. Look at it again if there's enough demand to manufacture the module (50 or more), or for USB on the front panel; then design the chip section once for both Bytebeat and CVSpeak.

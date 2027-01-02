@@ -687,12 +687,65 @@ static void testRetriggerSwitchesWord() {
     CHECK(v.currentWord() == kNumWords - 1);
 }
 
-// EOW patched back into TRIG (one-sample cable delay, as in Rack): after one
-// kick-start trigger the voice must keep speaking word after word.
-static void testEowToTrigLoopSustains() {
+// TRIG set to SKIP: triggers during a word change nothing and aren't
+// remembered; the next one after the word speaks the next word.
+static void testTrigSkip() {
+    for (Mode mode : {Mode::Phrase, Mode::Turing}) {
+        Voice v, clean;  // `clean` only gets the triggers that should count
+        for (Voice* x : {&v, &clean}) {
+            x->setSampleRate(kRate);
+            x->seed(5u);
+        }
+        VoiceInputs in;
+        in.mode = mode;
+        in.change = 0.5f;
+        in.trigSkip = true;
+        VoiceOutputs outs, cleanOuts;
+        float a, b;
+        for (int word = 0; word < 4; ++word) {
+            int i = 0;
+            do {
+                VoiceInputs ci = in;
+                in.trig = i % 1000 == 0;  // a clock much faster than the words
+                ci.trig = i == 0;
+                v.process(in, &a, 1, outs);
+                clean.process(ci, &b, 1, cleanOuts);
+                CHECK(a == b && outs.eow == cleanOuts.eow);
+            } while (++i < 5 * kRate && !outs.eow);
+            CHECK(i > 1000 && outs.eow);
+            in.trig = false;
+            for (int k = 0; k < 500; ++k) {  // silence: the skipped ones don't fire late
+                v.process(in, &a, 1, outs);
+                clean.process(in, &b, 1, cleanOuts);
+                CHECK(!v.speaking());
+            }
+            CHECK(v.currentWord() == clean.currentWord());
+            CHECK(v.sequencer().spokenPosition() == clean.sequencer().spokenPosition());
+        }
+    }
+    // RESET still counts during a word.
     Voice v;
     v.setSampleRate(kRate);
     VoiceInputs in;
+    in.mode = Mode::Phrase;
+    in.trigSkip = true;
+    VoiceOutputs outs;
+    float s;
+    in.trig = true;
+    v.process(in, &s, 1, outs);
+    CHECK(v.sequencer().nextPosition() == 1);
+    in.reset = true;  // with a trigger that gets skipped
+    v.process(in, &s, 1, outs);
+    CHECK(v.speaking() && v.sequencer().nextPosition() == 0);
+}
+
+// EOW patched back into TRIG (one-sample cable delay, as in Rack): after one
+// kick-start trigger the voice must keep speaking word after word.
+static void eowToTrigLoop(bool trigSkip) {
+    Voice v;
+    v.setSampleRate(kRate);
+    VoiceInputs in;
+    in.trigSkip = trigSkip;
     VoiceOutputs outs;
     in.trig = true;  // the SPEAK button press
     int eows = 0, silentSamples = 0;
@@ -706,6 +759,10 @@ static void testEowToTrigLoopSustains() {
     const float wordSeconds = static_cast<float>(kWords[0].frames) * 0.025f;
     CHECK(eows >= static_cast<int>(3.f / wordSeconds) - 1);
     CHECK(silentSamples <= eows);  // at most one gap sample per word boundary
+}
+static void testEowToTrigLoopSustains() {
+    eowToTrigLoop(false);
+    eowToTrigLoop(true);
 }
 
 
@@ -801,6 +858,18 @@ static void testUiNavigation() {
     CHECK(ui.settings().chirp == 1.f);  // clamps at 100%
     ui.push();
     CHECK(!ui.editing());
+
+    ui.turn(-1);
+    CHECK(ui.cursor() == Ui::kItemTrig);
+    ui.push();  // TRIG: right = SKIP, left = CUT
+    CHECK(!ui.settings().trigSkip);
+    ui.turn(1);
+    CHECK(ui.settings().trigSkip);
+    ui.turn(1);
+    CHECK(ui.settings().trigSkip);
+    ui.turn(-1);
+    CHECK(!ui.settings().trigSkip);
+    ui.push();
 
     ui.turn(-1);
     ui.push();
@@ -1089,7 +1158,7 @@ static void testSettingsStore() {
     CHECK(nextSlot(f.data()).offset == 0 && !nextSlot(f.data()).erase);
 
     Settings s;
-    s.bank = 1; s.mode = Mode::Turing; s.word = 7; s.phrase = 2; s.chirp = 0.35f; s.change = 0.95f; s.length = 13; s.tune = -1;
+    s.bank = 1; s.mode = Mode::Turing; s.word = 7; s.phrase = 2; s.chirp = 0.35f; s.change = 0.95f; s.length = 13; s.tune = -1; s.trigSkip = true;
     f.save(s, lib);
     CHECK(sameSettings(f.load(lib), s));
 
@@ -1109,11 +1178,12 @@ static void testSettingsStore() {
         g.save(p, lib);
         CHECK(g.load(lib).tune == cents);
     }
-    {   // A record from before TUNE existed has 0xFF there.
+    {   // Records from before TUNE and TRIG existed have 0xFF there.
         uint8_t old[store::kRecordSize];
         encodeSettings(s, lib, f.data(), old);
-        old[80] = 0xFF;
+        old[80] = old[81] = 0xFF;
         CHECK(decodeSettings(old, lib).tune == 0);
+        CHECK(!decodeSettings(old, lib).trigSkip);
     }
 
     // Many saves: always the newest, and an erase only once per sector.
@@ -1373,6 +1443,7 @@ int main() {
         {"voice phrase mode (+ reset with trig)", testVoicePhraseMode},
         {"voice word mode ignores reset", testVoiceWordModeIgnoresReset},
         {"retrigger switches word", testRetriggerSwitchesWord},
+        {"TRIG set to SKIP", testTrigSkip},
         {"EOW -> TRIG loop sustains", testEowToTrigLoopSustains},
         {"framebuffer layout and text", testFramebufferLayout},
         {"UI navigation", testUiNavigation},

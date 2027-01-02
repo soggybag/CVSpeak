@@ -76,7 +76,7 @@ void Voice::process(const VoiceInputs& in, float* out, int n, VoiceOutputs& outs
 
     if (in.reset) sequencer_.reset();
     if (in.mode == Mode::Scan) sequencer_.cue(in.phrase, in.position);  // for the display
-    if (in.trig && bank_->numWords() > 0) {
+    if (in.trig && !(in.trigSkip && synth_.active()) && bank_->numWords() > 0) {
         int w = in.word;
         switch (in.mode) {
             case Mode::Word: break;

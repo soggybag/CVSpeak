@@ -85,3 +85,7 @@ TUNE menu setting added for that offset (±50 cents, 1 cent steps). Confirmed wo
 - OUT at rest: 0 V. No buzz or whine with nothing speaking (5.5).
 
 **Unit 1 bench test done.** Everything works, and no board changes are needed for v0.2 so far. Not measured: the TRIG threshold (6.8), CVs at ±12 V (6.6), the EOW pulse (6.10, but EOW → TRIG works), and TP14 / TP19 with a carrier (6.12, 6.14).
+
+### 2027-01-01: TRIG menu setting
+
+- Firmware with TRIG CUT / SKIP loaded. SKIP works on the module: a trigger during a word is ignored.

@@ -25,7 +25,8 @@
 //    32  char[16] bank name
 //    48  char[32] word name
 //    80  u8       tune, cents + 50 (0xFF in records from before it existed: 0 cents)
-//    81           0xFF up to:
+//    81  u8       TRIG while speaking: 0 = cut, 1 = skip (0xFF in older records: cut)
+//    82           0xFF up to:
 //   252  u32      CRC-32 of bytes [0, 252)
 
 #include <cstddef>

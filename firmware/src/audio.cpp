@@ -87,6 +87,7 @@ void core1Main() {
         in.position = c.position;
         in.change = c.change;
         in.length = c.length;
+        in.trigSkip = c.trigSkip;
 
         for (int i = 0; i < kBlock; ++i) {
 #ifdef CVSPEAK_MCP4725

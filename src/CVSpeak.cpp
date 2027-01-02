@@ -197,6 +197,7 @@ struct CVSpeak : Module {
         in.position = sel.position;
         in.change = sel.change;
         in.length = s.length;
+        in.trigSkip = s.trigSkip;
         in.pitch = params[PITCH_PARAM].getValue() + inputs[VOCT_INPUT].getVoltage() + s.tune / 1200.f;
         // CV: +/-5 V sweeps a bipolar knob's whole range; Bend takes 0-10 V.
         in.speed = std::exp2(params[SPEED_PARAM].getValue() + 0.4f * inputs[SPEED_INPUT].getVoltage());
@@ -249,6 +250,7 @@ struct CVSpeak : Module {
         json_object_set_new(rootJ, "phraseIndex", json_integer(s.phrase));
         json_object_set_new(rootJ, "chirp", json_real(s.chirp));
         json_object_set_new(rootJ, "tune", json_integer(s.tune));
+        json_object_set_new(rootJ, "trig", json_string(s.trigSkip ? "skip" : "cut"));
         json_object_set_new(rootJ, "hardwareDisplay", json_boolean(hardwareDisplay));
         return rootJ;
     }
@@ -295,6 +297,8 @@ struct CVSpeak : Module {
         if (json_t* j = json_object_get(rootJ, "chirp")) s.chirp = json_number_value(j);
         json_t* tune = json_object_get(rootJ, "tune");
         s.tune = tune ? json_integer_value(tune) : 0;
+        const char* trig = json_string_value(json_object_get(rootJ, "trig"));
+        s.trigSkip = trig && std::strcmp(trig, "skip") == 0;
         if (json_t* j = json_object_get(rootJ, "hardwareDisplay")) hardwareDisplay = json_boolean_value(j);
         ui.clampSettings();
     }

@@ -164,6 +164,7 @@ void Ui::editItem(int detents) {
             clampSettings();  // keep the word and phrase in range
             break;
         case kItemMode: settings_.mode = stepMode(settings_.mode, detents); break;
+        case kItemTrig: settings_.trigSkip = detents > 0; break;  // left = CUT, right = SKIP
         case kItemChirp: settings_.chirp = stepPercent(settings_.chirp, detents); break;
         case kItemChange: settings_.change = stepPercent(settings_.change, detents); break;
         case kItemLength: {
@@ -309,12 +310,17 @@ void Ui::renderTuringLoop(Framebuffer& fb, const UiStatus& status) const {
 }
 
 void Ui::renderMenu(Framebuffer& fb) const {
-    fb.drawText(0, 0, "MENU");
+    Text title;  // the count shows there are more items than rows
+    title.add("MENU ").add(cursor_ + 1).add("/").add(kNumItems);
+    fb.drawText(0, 0, title.str());
     drawRight(fb, 0, editing_ ? "EDIT" : "");
     fb.hline(0, kHeaderRule, W);
 
-    constexpr int kTop = 11, kRowHeight = 9;  // six rows just fit
-    for (int i = 0; i < kNumItems; ++i) {
+    constexpr int kTop = 11, kRowHeight = 9, kRows = 6;  // six rows just fit
+    int first = cursor_ - (kRows - 2);  // scroll, keeping a row in view below the cursor
+    if (first > kNumItems - kRows) first = kNumItems - kRows;
+    if (first < 0) first = 0;
+    for (int i = first; i < first + kRows; ++i) {
         const char* label = "";
         Text value;
         switch (i) {
@@ -334,6 +340,10 @@ void Ui::renderMenu(Framebuffer& fb) const {
                 label = "MODE";
                 value.add(modeName(settings_.mode));
                 break;
+            case kItemTrig:
+                label = "TRIG";
+                value.add(settings_.trigSkip ? "SKIP" : "CUT");
+                break;
             case kItemChange:
                 label = "CHANGE";
                 value.add(percent(settings_.change)).add("%");
@@ -352,7 +362,7 @@ void Ui::renderMenu(Framebuffer& fb) const {
                 break;
             default: break;
         }
-        const int y = kTop + i * kRowHeight;
+        const int y = kTop + (i - first) * kRowHeight;
         const int vw = Framebuffer::textWidth(value.str());
         const int vx = W - 2 - vw;
         if (i == cursor_ && !editing_) {

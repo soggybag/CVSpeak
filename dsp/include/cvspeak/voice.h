@@ -27,7 +27,9 @@ struct VoiceInputs {
     int position = 0;        // Scan mode: word position in the phrase (wraps)
     float change = 0.f;      // Turing mode: 0 = locked loop .. 1 = random every step
     int length = 8;          // Turing mode: loop length in steps, 2..16
-    bool trig = false;       // rising edge: speak (cuts off the current word)
+    bool trig = false;       // rising edge: speak (cuts off the current word, unless trigSkip)
+    bool trigSkip = false;   // ignore trig while a word is speaking: it isn't remembered,
+                             // and the phrase or Turing loop doesn't move on
     bool reset = false;      // rising edge: next trig speaks the phrase's first word.
                              // Applied before trig, so both at once speak word 1.
 };

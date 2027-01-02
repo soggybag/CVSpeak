@@ -23,6 +23,7 @@ struct Controls {
     int position = 0;         // Scan: word position (SEL CV)
     float change = 0.f;       // Turing: CHANGE after SEL CV, 0..1
     int length = 8;           // Turing: loop length
+    bool trigSkip = false;    // ignore TRIG while speaking
 };
 
 struct Status {

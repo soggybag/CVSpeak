@@ -98,12 +98,14 @@ int main() {
     ui.back();  // -> Word
 
     ui.push();
-    ui.turn(2);
+    ui.turn(3);
     show("Menu, cursor on Chirp", ui, st);
     ui.push();
     ui.turn(-3);
     show("Menu, editing Chirp", ui, st);
     ui.back();
+    ui.turn(10);
+    show("Menu, scrolled to the last item", ui, st);
 
     // BANK: a library of two (the built-in words under the longest name).
     const std::vector<uint8_t> img = writeBank(Bank::builtin(), "NUMBERS STATION");

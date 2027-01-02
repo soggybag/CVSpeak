@@ -27,6 +27,7 @@ A 14 HP speech module in the spirit of the Speak & Spell: an 8 kHz LPC voice tha
 |---|---|---|
 | **BANK** | BUILT-IN (numbers, colors, robot and synth words), SOLFEGE, POETRY, CHANT, SPEECHES, NUMBERS STATION, MEMES, LATIN, SAYINGS | Which vocabulary is loaded |
 | **MODE** | WORD / PHRASE / SCAN / TURING | Same as BACK on the main screen |
+| **TRIG** | CUT / SKIP | A trigger while a word is playing: CUT stops it and speaks the new one. SKIP ignores the trigger, so every word finishes; a phrase or TURING loop waits too. The SPEAK button follows the same setting |
 | **CHIRP** | 0–100 % | The buzz behind the voice: 0 = clean pulse (most natural), 100 = metallic TI-style chirp |
 | **CHANGE** | 0–100 % | TURING: 0 = the loop repeats, 50 % = slowly mutating, 100 % = random |
 | **LENGTH** | 2–16 | TURING: loop length in triggers |
@@ -67,6 +68,7 @@ Unpatched CV jacks read 0 V.
 - **SOLFEGE sings its notes:** BANK SOLFEGE, WORD mode, encoder on DO (or C), the same V/OCT into both V/OCT and SEL, INTONE 0.
 - **Numbers station:** BANK NUMBERS STATION, TURING on a phrase of digits, CHANGE low, LENGTH 5, a clock into TRIG.
 - **Random words from a line:** SCAN mode, a random or S&H CV into SEL, a clock into TRIG.
+- **Whole words from a fast clock:** TRIG set to SKIP. Each word finishes, then the next clock pulse speaks.
 - **Glitch rhythm:** a fast clock into TRIG, BEND around noon, an LFO into BEND CV.
 
 ## Power and updates

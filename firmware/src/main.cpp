@@ -127,6 +127,7 @@ Controls mapControls(const controls::Readings& r, const cvspeak::Settings& s, co
     c.position = sel.position;
     c.change = sel.change;
     c.length = s.length;
+    c.trigSkip = s.trigSkip;
     c.carrierPatched = r.carrierPatched;
     return c;
 }

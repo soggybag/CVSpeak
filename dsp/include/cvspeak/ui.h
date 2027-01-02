@@ -28,6 +28,7 @@ struct Settings {
     float change = 0.f;       // Turing: CHANGE with nothing patched (SEL CV adds to it)
     int length = 8;           // Turing: loop length, 2..16 steps
     int tune = 0;             // fine tuning in cents, added to the pitch
+    bool trigSkip = false;    // TRIG while speaking: false = CUT to the new word, true = SKIP the trigger
 };
 
 // What the TRIG will act on, from the settings and the SEL CV. Shared so the
@@ -61,7 +62,7 @@ struct UiStatus {
 class Ui {
 public:
     enum class Screen : uint8_t { Main, Menu };
-    enum Item : uint8_t { kItemBank, kItemMode, kItemChirp, kItemChange, kItemLength, kItemTune, kNumItems };
+    enum Item : uint8_t { kItemBank, kItemMode, kItemTrig, kItemChirp, kItemChange, kItemLength, kItemTune, kNumItems };
 
     void turn(int detents);
     void push();
